@@ -8,9 +8,15 @@
  */
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { DEFAULT_DISPLAY_PREFERENCES, type StatusGroup } from './display-preferences'
+
+/** Structural subset of the standard useSessionStatus snapshot (decoupled from owner package across DSH versions). */
+export type SessionStatusSnapshot = ReadonlyMap<SessionId, {
+  readonly running: boolean | undefined
+  readonly pendingInteraction: { readonly kind: string } | undefined
+  readonly completionUnread: boolean
+}>
 
 export type { StatusGroup } from './display-preferences'
 export type WaitingKind = 'approval' | 'plan-review' | 'question'
