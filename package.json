@@ -1,7 +1,6 @@
 {
   "name": "@miorin/dsh-collapsed-sidebar-status",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "description": "Show running, waiting, and completed session counts beside the collapsed sidebar controls, with a quick-jump popover.",
   "type": "module",
@@ -83,5 +82,17 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "typescript": "5.7.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/miorin-chan/dsh-collapsed-sidebar-status.git"
+  },
+  "homepage": "https://github.com/miorin-chan/dsh-collapsed-sidebar-status#readme",
+  "bugs": {
+    "url": "https://github.com/miorin-chan/dsh-collapsed-sidebar-status/issues"
   }
 }
