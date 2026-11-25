@@ -31,6 +31,7 @@ assert.equal(registration!.id, '@miorin/dsh-collapsed-sidebar-status')
 
 const fakeIcon = (props: Record<string, unknown>) => react.createElement('svg', props)
 const fakePrimitives = {
+  Button: (props: Record<string, unknown>) => react.createElement('button', props),
   MenuSurface: (props: Record<string, unknown>) => react.createElement('div', props),
   StateDot: (props: Record<string, unknown>) => react.createElement('span', props),
   Switch: (props: Record<string, unknown>) => react.createElement('button', props),
@@ -41,6 +42,7 @@ const fakePrimitives = {
   IconChevronDownOutlineRegular: fakeIcon,
   IconRefreshOutlineRegular: fakeIcon,
   IconPanelLeftOutlineRegular: fakeIcon,
+  IconSearchOutlineMedium: fakeIcon,
   relativeTime: (at: number, now: number) => {
     const diff = Math.max(0, now - at)
     if (diff < 60_000) return { unit: 'now', n: 0 }
@@ -439,4 +441,41 @@ test('useSwitcher preference persists safely and switcher bridge opens Mod+K dia
 
   remove()
   assert.equal(openSwitcherSessions(ctx), false)
+})
+
+test('settings panel uses unified card layout, native Button/Switch, and responsive container styles', () => {
+  const { ctx, slotEntries, effects } = createFakeContext()
+  const stubReact = {
+    ...react,
+    useRef: (initial: unknown) => ({ current: initial }),
+    useState: (initial: unknown) => [initial, () => {}],
+    useSyncExternalStore: (_sub: unknown, getSnapshot: () => unknown) => getSnapshot(),
+  }
+  const stubPlugin = registration!.factory((id: string) => {
+    if (id === 'react') return stubReact
+    if (id === 'react/jsx-runtime') return jsxRuntime
+    if (id === 'react-dom') return reactDom
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
+    throw new Error(`Unexpected module request: ${id}`)
+  })
+  stubPlugin.apply(ctx)
+  const configComponent = slotEntries.get('plugins.bundle.config')?.[0]?.component as ((props: Record<string, unknown>) => react.ReactElement)
+  assert.ok(configComponent)
+  const summaryEl = configComponent({ view: 'summary', t: String })
+  assert.equal((summaryEl.type as (p: unknown) => unknown)(summaryEl.props), null)
+  const wrapper = configComponent({ view: 'page', t: String })
+  const rendered = (wrapper.type as (p: unknown) => react.ReactElement)(wrapper.props)
+  const serialized = JSON.stringify(rendered, (_k, value) => typeof value === 'function' ? value.name : value)
+  assert.match(serialized, /Button/)
+  assert.match(serialized, /Switch/)
+  assert.match(serialized, /dsh-css-card-panel/)
+  assert.match(serialized, /dsh-css-head/)
+  const children = react.Children.toArray((rendered.props as { children?: react.ReactNode }).children) as react.ReactElement[]
+  const styleEl = children.find(child => child.type === 'style')
+  const cssText = String((styleEl?.props as { children?: unknown } | undefined)?.children ?? '')
+  assert.match(cssText, /--dsw-alias-card-fill/)
+  assert.match(cssText, /\[data-dsh-aggregate-member\]/)
+  assert.match(cssText, /@container \(max-width: 440px\)/)
+  assert.doesNotMatch(cssText, /max-width:\s*560px/)
+  for (const effect of effects) effect.dispose()
 })
