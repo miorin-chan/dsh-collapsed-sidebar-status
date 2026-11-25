@@ -32,6 +32,7 @@ import {
   isDefaultDisplayPreferences,
   moveStatusGroup,
   normalizeDisplayPreferences,
+  placeStatusGroup,
   type DisplayPreferences,
   type StatusGroup,
 } from './display-preferences'
@@ -269,6 +270,7 @@ export const __test = {
   moveStatusGroup,
   normalizeDisplayPreferences,
   openSwitcherSessions,
+  placeStatusGroup,
   resolveWorkspaceName,
   summarizeSessions,
   toMillis,

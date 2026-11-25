@@ -88,6 +88,49 @@ export function moveStatusGroup(
   return next
 }
 
+export function placeStatusGroup(
+  prefs: DisplayPreferences,
+  group: StatusGroup,
+  enabled: boolean,
+  targetGroup?: StatusGroup,
+  edge: 'before' | 'after' = 'after',
+): DisplayPreferences {
+  if (!enabled) {
+    if (!prefs.enabled[group]) return prefs
+    return {
+      order: prefs.order,
+      enabled: { ...prefs.enabled, [group]: false },
+    }
+  }
+
+  const remaining = prefs.order.filter(item => item !== group)
+  let insertIndex = -1
+  if (targetGroup !== undefined && targetGroup !== group) {
+    const targetIdx = remaining.indexOf(targetGroup)
+    if (targetIdx >= 0) {
+      insertIndex = edge === 'before' ? targetIdx : targetIdx + 1
+    }
+  }
+
+  if (insertIndex < 0) {
+    let lastEnabledIdx = -1
+    for (let i = 0; i < remaining.length; i++) {
+      const candidate = remaining[i]
+      if (candidate !== undefined && prefs.enabled[candidate]) {
+        lastEnabledIdx = i
+      }
+    }
+    insertIndex = lastEnabledIdx + 1
+  }
+
+  const nextOrder = [...remaining]
+  nextOrder.splice(insertIndex, 0, group)
+  return {
+    order: nextOrder,
+    enabled: { ...prefs.enabled, [group]: true },
+  }
+}
+
 function samePreferences(left: DisplayPreferences, right: DisplayPreferences): boolean {
   return left.order.length === right.order.length
     && left.order.every((group, index) => group === right.order[index])
@@ -144,6 +187,14 @@ export function createDisplayPreferences(storage: StorageLike | undefined) {
     },
     reorder(nextOrder: readonly StatusGroup[]): boolean {
       return commit({ order: nextOrder, enabled: current.enabled }, true)
+    },
+    place(
+      group: StatusGroup,
+      enabled: boolean,
+      targetGroup?: StatusGroup,
+      edge: 'before' | 'after' = 'after',
+    ): boolean {
+      return commit(placeStatusGroup(current, group, enabled, targetGroup, edge), true)
     },
     reset(): boolean {
       return commit(DEFAULT_DISPLAY_PREFERENCES, true)

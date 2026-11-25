@@ -15,8 +15,8 @@ with a quick-jump popover.
   while dynamically updating `--dsh-frame-leading-clearance` / `--dsh-windows-menu-start` so header titles stay clear.
 - Clicking the badge opens a grouped popover listing those sessions in your chosen order
   and opens any selected session directly.
-- The plugin detail page lets you toggle each category,
-  reorder them via drag-and-drop or up/down buttons with a live preview,
+- In plugin details, drag chips directly inside the compact preview bar to reorder them, drop unwanted items
+  into the trash tray to hide them (drag back or click to restore), hover any chip for a brief explanation,
   and—when `@miorin/dsh-workspace-switcher` (Mod+K) is active—optionally open the Mod+K switcher instead.
 
 Requires DeepSeek Harness `0.2.2-rc.5` or newer.

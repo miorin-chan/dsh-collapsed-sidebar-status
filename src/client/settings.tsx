@@ -1,19 +1,18 @@
 import {
   Button,
-  IconChevronDownOutlineRegular,
-  IconChevronUpOutlineRegular,
-  IconDragHandleOutlineRegular,
   IconPanelLeftOutlineRegular,
   IconPinFillRegular,
   IconRefreshOutlineRegular,
   IconSearchOutlineMedium,
+  IconTrashOutlineRegular,
   StateDot,
   Switch,
+  Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { HostObservable, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { useRef, useState, useSyncExternalStore } from 'react'
-import type { DragEvent, ReactNode } from 'react'
+import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
 import {
   isDefaultDisplayPreferences,
   type DisplayPreferencesStore,
@@ -67,31 +66,108 @@ export function StatusSettings({
 
   const draggedGroup = useRef<StatusGroup | null>(null)
   const [draggingGroup, setDraggingGroup] = useState<StatusGroup | null>(null)
-  const [dropTarget, setDropTarget] = useState<{ readonly group: StatusGroup; readonly edge: 'before' | 'after' } | null>(null)
+  const [chipDrop, setChipDrop] = useState<{ readonly group: StatusGroup; readonly edge: 'before' | 'after' } | null>(null)
+  const [pillDropOver, setPillDropOver] = useState(false)
+  const [trashDropOver, setTrashDropOver] = useState(false)
 
   if (view !== 'page') return null
 
-  const enabledGroups = display.order.filter(group => display.enabled[group])
+  const activeGroups = display.order.filter(group => display.enabled[group])
+  const hiddenGroups = display.order.filter(group => !display.enabled[group])
   const isDefault = isDefaultDisplayPreferences(display)
 
   const clearDrag = () => {
     draggedGroup.current = null
     setDraggingGroup(null)
-    setDropTarget(null)
+    setChipDrop(null)
+    setPillDropOver(false)
+    setTrashDropOver(false)
   }
 
-  const handleDropOn = (targetGroup: StatusGroup, edge: 'before' | 'after') => {
-    const sourceGroup = draggedGroup.current
+  const startDrag = (group: StatusGroup) => (event: DragEvent<HTMLElement>) => {
+    draggedGroup.current = group
+    setDraggingGroup(group)
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', group)
+  }
+
+  const handleChipDragOver = (targetGroup: StatusGroup) => (event: DragEvent<HTMLElement>) => {
+    const source = draggedGroup.current
+    if (source === null || source === targetGroup) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = 'move'
+    const rect = event.currentTarget.getBoundingClientRect()
+    const edge: 'before' | 'after' = event.clientX < rect.left + rect.width / 2 ? 'before' : 'after'
+    setPillDropOver(false)
+    setTrashDropOver(false)
+    setChipDrop(prev => (prev?.group === targetGroup && prev.edge === edge ? prev : { group: targetGroup, edge }))
+  }
+
+  const handleChipDrop = (targetGroup: StatusGroup) => (event: DragEvent<HTMLElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const source = draggedGroup.current
+    const rect = event.currentTarget.getBoundingClientRect()
+    const edge: 'before' | 'after' = event.clientX < rect.left + rect.width / 2 ? 'before' : 'after'
     clearDrag()
-    if (sourceGroup === null || sourceGroup === targetGroup) return
-    const fromIndex = display.order.indexOf(sourceGroup)
-    const rawTargetIndex = display.order.indexOf(targetGroup)
-    if (fromIndex < 0 || rawTargetIndex < 0) return
-    let toIndex = edge === 'before' ? rawTargetIndex : rawTargetIndex + 1
-    if (fromIndex < toIndex) toIndex -= 1
-    displayPreferences.move(fromIndex, toIndex)
+    if (source === null || source === targetGroup) return
+    displayPreferences.place(source, true, targetGroup, edge)
   }
 
+  const handlePillDragOver = (event: DragEvent<HTMLElement>) => {
+    const source = draggedGroup.current
+    if (source === null) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    setChipDrop(null)
+    setTrashDropOver(false)
+    setPillDropOver(true)
+  }
+
+  const handlePillDrop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault()
+    const source = draggedGroup.current
+    clearDrag()
+    if (source === null) return
+    displayPreferences.place(source, true)
+  }
+
+  const handleTrashDragOver = (event: DragEvent<HTMLElement>) => {
+    const source = draggedGroup.current
+    if (source === null || !display.enabled[source]) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    setChipDrop(null)
+    setPillDropOver(false)
+    setTrashDropOver(true)
+  }
+
+  const handleTrashDrop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault()
+    const source = draggedGroup.current
+    clearDrag()
+    if (source === null || !display.enabled[source]) return
+    displayPreferences.place(source, false)
+  }
+
+  const handleActiveChipKeyDown = (group: StatusGroup, activeIndex: number) => (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ArrowLeft' && activeIndex > 0) {
+      event.preventDefault()
+      const target = activeGroups[activeIndex - 1]
+      if (target !== undefined) displayPreferences.place(group, true, target, 'before')
+    } else if (event.key === 'ArrowRight' && activeIndex < activeGroups.length - 1) {
+      event.preventDefault()
+      const target = activeGroups[activeIndex + 1]
+      if (target !== undefined) displayPreferences.place(group, true, target, 'after')
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault()
+      displayPreferences.place(group, false)
+    }
+  }
+
+  const draggingActive = draggingGroup !== null && display.enabled[draggingGroup]
+  const draggingHidden = draggingGroup !== null && !display.enabled[draggingGroup]
   const switcherLabel = t('setting.useSwitcher.label')
 
   return (
@@ -105,25 +181,129 @@ export function StatusSettings({
       <div className="dsh-css-card-panel">
         <div className="dsh-css-preview-bar" data-dsh-css-preview="">
           <div className="dsh-css-preview-left">
-            <span className="dsh-css-preview-label">{t('setting.preview.label')}</span>
-            <div className="dsh-css-preview-chrome" aria-hidden="true">
-              <span className="dsh-css-preview-opener">
+            <Tooltip label={t('setting.preview.tooltip')} side="top" delayMs={250} portal>
+              <span className="dsh-css-preview-label">{t('setting.preview.label')}</span>
+            </Tooltip>
+            <div className="dsh-css-preview-chrome">
+              <span className="dsh-css-preview-opener" aria-hidden="true">
                 <IconPanelLeftOutlineRegular size={14} />
               </span>
-              {enabledGroups.length === 0 ? (
-                <span className="dsh-css-preview-empty">{t('setting.preview.empty')}</span>
-              ) : (
-                <span className="dsh-css-pill dsh-css-preview-pill" data-dsh-css-preview-pill="">
-                  {enabledGroups.map(group => (
-                    <span key={group} className="dsh-css-chip" data-preview-group={group}>
-                      <GroupBadge group={group} size={10} />
-                      <span className="dsh-css-count">{PREVIEW_SAMPLE_COUNTS[group]}</span>
-                    </span>
-                  ))}
-                </span>
-              )}
+
+              <div
+                className="dsh-css-pill dsh-css-preview-dock"
+                data-dsh-css-preview-pill=""
+                data-drag-target={draggingHidden || undefined}
+                data-drop-active={pillDropOver || undefined}
+                onDragOver={handlePillDragOver}
+                onDragLeave={event => {
+                  const related = event.relatedTarget as Node | null
+                  if (related !== null && event.currentTarget.contains(related)) return
+                  setPillDropOver(false)
+                }}
+                onDrop={handlePillDrop}
+              >
+                {activeGroups.length === 0 ? (
+                  <span className="dsh-css-preview-empty">{t('setting.preview.dropEmpty')}</span>
+                ) : (
+                  activeGroups.map((group, activeIndex) => {
+                    const name = t(`group.${group}`)
+                    const desc = t(`item.${group}.desc`)
+                    const dropEdge = chipDrop?.group === group ? chipDrop.edge : undefined
+                    return (
+                      <Tooltip
+                        key={group}
+                        label={t('setting.chip.activeTooltip', { name, desc })}
+                        side="top"
+                        delayMs={250}
+                        disabled={draggingGroup !== null}
+                        portal
+                      >
+                        <button
+                          type="button"
+                          draggable
+                          className="dsh-css-dock-chip"
+                          data-dsh-css-active-chip={group}
+                          data-preview-group={group}
+                          data-dragging={draggingGroup === group || undefined}
+                          data-drop={dropEdge}
+                          aria-label={t('setting.chip.activeTooltip', { name, desc })}
+                          onDragStart={startDrag(group)}
+                          onDragOver={handleChipDragOver(group)}
+                          onDragLeave={event => {
+                            const related = event.relatedTarget as Node | null
+                            if (related !== null && event.currentTarget.contains(related)) return
+                            setChipDrop(prev => (prev?.group === group ? null : prev))
+                          }}
+                          onDrop={handleChipDrop(group)}
+                          onDragEnd={clearDrag}
+                          onKeyDown={handleActiveChipKeyDown(group, activeIndex)}
+                        >
+                          <GroupBadge group={group} size={10} />
+                          <span className="dsh-css-count">{PREVIEW_SAMPLE_COUNTS[group]}</span>
+                        </button>
+                      </Tooltip>
+                    )
+                  })
+                )}
+              </div>
+
+              <div
+                className="dsh-css-trash-zone"
+                data-dsh-css-trash=""
+                data-drag-target={draggingActive || undefined}
+                data-drop-active={trashDropOver || undefined}
+                aria-label={t('setting.trash.label')}
+                onDragOver={handleTrashDragOver}
+                onDragLeave={event => {
+                  const related = event.relatedTarget as Node | null
+                  if (related !== null && event.currentTarget.contains(related)) return
+                  setTrashDropOver(false)
+                }}
+                onDrop={handleTrashDrop}
+              >
+                <Tooltip
+                  label={t('setting.trash.tooltip')}
+                  side="top"
+                  delayMs={250}
+                  disabled={draggingGroup !== null}
+                  portal
+                >
+                  <span className="dsh-css-trash-icon">
+                    <IconTrashOutlineRegular size={13} />
+                  </span>
+                </Tooltip>
+                {hiddenGroups.map(group => {
+                  const name = t(`group.${group}`)
+                  const desc = t(`item.${group}.desc`)
+                  return (
+                    <Tooltip
+                      key={group}
+                      label={t('setting.chip.hiddenTooltip', { name, desc })}
+                      side="top"
+                      delayMs={250}
+                      disabled={draggingGroup !== null}
+                      portal
+                    >
+                      <button
+                        type="button"
+                        draggable
+                        className="dsh-css-hidden-chip"
+                        data-dsh-css-hidden-chip={group}
+                        data-dragging={draggingGroup === group || undefined}
+                        aria-label={t('setting.chip.hiddenTooltip', { name, desc })}
+                        onClick={() => { displayPreferences.place(group, true) }}
+                        onDragStart={startDrag(group)}
+                        onDragEnd={clearDrag}
+                      >
+                        <GroupBadge group={group} size={10} />
+                      </button>
+                    </Tooltip>
+                  )
+                })}
+              </div>
             </div>
           </div>
+
           <div className="dsh-css-preview-control">
             <Button
               variant="outline"
@@ -138,105 +318,8 @@ export function StatusSettings({
           </div>
         </div>
 
-        <div className="dsh-css-section-header">
-          <span className="dsh-css-section-title">{t('setting.section.items')}</span>
-          <span className="dsh-css-section-hint">{t('setting.section.hint')}</span>
-        </div>
-
-        <div className="dsh-css-item-list" role="list" data-dsh-css-item-list="">
-          {display.order.map((group, index) => {
-            const enabled = display.enabled[group]
-            const title = t(`group.${group}`)
-            const desc = t(`item.${group}.desc`)
-            const dropEdge = dropTarget?.group === group ? dropTarget.edge : undefined
-            return (
-              <div
-                key={group}
-                role="listitem"
-                draggable
-                className="dsh-css-item-row"
-                data-dsh-css-item={group}
-                data-enabled={enabled}
-                data-dragging={draggingGroup === group || undefined}
-                data-drop={dropEdge}
-                onDragStart={(event: DragEvent<HTMLDivElement>) => {
-                  draggedGroup.current = group
-                  setDraggingGroup(group)
-                  event.dataTransfer.effectAllowed = 'move'
-                  event.dataTransfer.setData('text/plain', group)
-                }}
-                onDragOver={(event: DragEvent<HTMLDivElement>) => {
-                  const source = draggedGroup.current
-                  if (source === null || source === group) return
-                  event.preventDefault()
-                  event.dataTransfer.dropEffect = 'move'
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  const edge: 'before' | 'after' = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
-                  setDropTarget(prev => (prev?.group === group && prev.edge === edge ? prev : { group, edge }))
-                }}
-                onDragLeave={(event: DragEvent<HTMLDivElement>) => {
-                  const related = event.relatedTarget as Node | null
-                  if (related !== null && event.currentTarget.contains(related)) return
-                  setDropTarget(prev => (prev?.group === group ? null : prev))
-                }}
-                onDrop={(event: DragEvent<HTMLDivElement>) => {
-                  event.preventDefault()
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  const edge: 'before' | 'after' = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
-                  handleDropOn(group, edge)
-                }}
-                onDragEnd={clearDrag}
-              >
-                <span className="dsh-css-drag-handle" aria-hidden="true">
-                  <IconDragHandleOutlineRegular size={14} />
-                </span>
-                <span className="dsh-css-item-badge" aria-hidden="true">
-                  <GroupBadge group={group} size={14} />
-                </span>
-                <span className="dsh-css-item-text">
-                  <span className="dsh-css-item-title">{title}</span>
-                  <span className="dsh-css-item-desc">{desc}</span>
-                </span>
-                <span className="dsh-css-item-actions">
-                  <span className="dsh-css-order-controls">
-                    <button
-                      type="button"
-                      className="dsh-css-order-btn"
-                      data-dsh-css-move-up={group}
-                      disabled={index === 0}
-                      aria-label={t('setting.moveUp', { name: title })}
-                      title={t('setting.moveUp', { name: title })}
-                      onClick={() => { displayPreferences.move(index, index - 1) }}
-                    >
-                      <IconChevronUpOutlineRegular size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="dsh-css-order-btn"
-                      data-dsh-css-move-down={group}
-                      disabled={index === display.order.length - 1}
-                      aria-label={t('setting.moveDown', { name: title })}
-                      title={t('setting.moveDown', { name: title })}
-                      onClick={() => { displayPreferences.move(index, index + 1) }}
-                    >
-                      <IconChevronDownOutlineRegular size={14} />
-                    </button>
-                  </span>
-                  <Switch
-                    checked={enabled}
-                    onChange={next => { displayPreferences.setEnabled(group, next) }}
-                    label={title}
-                  />
-                </span>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {hasSwitcher && (
-        <div className="dsh-css-card-panel" data-dsh-css-switcher-setting="">
-          <div className="dsh-css-switcher-row">
+        {hasSwitcher && (
+          <div className="dsh-css-switcher-row" data-dsh-css-switcher-setting="">
             <span className="dsh-css-icon" aria-hidden="true">
               <IconSearchOutlineMedium size={16} />
             </span>
@@ -257,8 +340,8 @@ export function StatusSettings({
               />
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

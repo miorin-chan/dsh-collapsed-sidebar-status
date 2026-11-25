@@ -35,14 +35,12 @@ const fakePrimitives = {
   MenuSurface: (props: Record<string, unknown>) => react.createElement('div', props),
   StateDot: (props: Record<string, unknown>) => react.createElement('span', props),
   Switch: (props: Record<string, unknown>) => react.createElement('button', props),
-  Tooltip: (props: Record<string, unknown>) => props.children,
+  Tooltip: (props: Record<string, unknown>) => react.createElement('span', { 'data-tooltip': props.label }, props.children),
   IconPinFillRegular: fakeIcon,
-  IconDragHandleOutlineRegular: fakeIcon,
-  IconChevronUpOutlineRegular: fakeIcon,
-  IconChevronDownOutlineRegular: fakeIcon,
   IconRefreshOutlineRegular: fakeIcon,
   IconPanelLeftOutlineRegular: fakeIcon,
   IconSearchOutlineMedium: fakeIcon,
+  IconTrashOutlineRegular: fakeIcon,
   relativeTime: (at: number, now: number) => {
     const diff = Math.max(0, now - at)
     if (diff < 60_000) return { unit: 'now', n: 0 }
@@ -178,6 +176,7 @@ const {
   moveStatusGroup,
   normalizeDisplayPreferences,
   openSwitcherSessions,
+  placeStatusGroup,
   resolveWorkspaceName,
   summarizeSessions,
 } = plugin.__test as {
@@ -189,6 +188,7 @@ const {
     setEnabled: (group: StatusGroup, next: boolean) => boolean
     move: (from: number, to: number) => boolean
     reorder: (next: readonly StatusGroup[]) => boolean
+    place: (group: StatusGroup, enabled: boolean, targetGroup?: StatusGroup, edge?: 'before' | 'after') => boolean
     reset: () => boolean
     sync: () => void
   }
@@ -203,6 +203,13 @@ const {
   moveStatusGroup: (order: readonly StatusGroup[], from: number, to: number) => readonly StatusGroup[]
   normalizeDisplayPreferences: (raw: unknown) => DisplayPreferences
   openSwitcherSessions: (ctx: FakeContext) => boolean
+  placeStatusGroup: (
+    prefs: DisplayPreferences,
+    group: StatusGroup,
+    enabled: boolean,
+    targetGroup?: StatusGroup,
+    edge?: 'before' | 'after',
+  ) => DisplayPreferences
   resolveWorkspaceName: (ws: { title?: string; path?: string } | undefined, defaultName: string) => string | undefined
   summarizeSessions: (
     catalog: {
@@ -258,7 +265,7 @@ test('registers locales, shell.overlay, and always exposes plugins.bundle.config
   assert.equal(slotEntries.get('shell.overlay')?.[0]?.options.id, 'dsh-collapsed-sidebar-status')
 
   const configs = slotEntries.get('plugins.bundle.config') ?? []
-  assert.equal(configs.length, 1, 'config slot registers immediately for item toggles & ordering')
+  assert.equal(configs.length, 1, 'config slot registers immediately for compact preview settings')
   assert.equal(configs[0]?.options.key, '@miorin/dsh-collapsed-sidebar-status')
 
   const removeSwitcher = registerSlot({
@@ -341,7 +348,7 @@ test('summarizeSessions includes pinned sessions, respects precedence & toggles,
   assert.equal(findCurrentSessionId({ a: { id: 'a', retainedBy: { mainView: 0 } }, b: { id: 'b', retainedBy: { mainView: 1 } } }), 'b')
 })
 
-test('displayPreferences normalizes, toggles, reorders, resets, and handles storage failures', () => {
+test('displayPreferences normalizes, places, hides/restores, resets, and handles storage failures', () => {
   assert.deepEqual(ALL_STATUS_GROUPS, ['pinned', 'running', 'waiting', 'completed'])
   assert.deepEqual(
     normalizeDisplayPreferences({ order: ['pinned', 'bogus', 'waiting', 'pinned'], enabled: { completed: false } }),
@@ -351,6 +358,21 @@ test('displayPreferences normalizes, toggles, reorders, resets, and handles stor
     },
   )
   assert.deepEqual(moveStatusGroup(['pinned', 'running', 'waiting', 'completed'], 3, 1), ['pinned', 'completed', 'running', 'waiting'])
+
+  const hiddenOne = placeStatusGroup(
+    { order: ['pinned', 'running', 'waiting', 'completed'], enabled: { pinned: true, running: true, waiting: true, completed: true } },
+    'completed',
+    false,
+  )
+  assert.equal(hiddenOne.enabled.completed, false)
+
+  const restoredBefore = placeStatusGroup(hiddenOne, 'completed', true, 'running', 'before')
+  assert.deepEqual(restoredBefore.order, ['pinned', 'completed', 'running', 'waiting'])
+  assert.equal(restoredBefore.enabled.completed, true)
+
+  const restoredAtEndOfActive = placeStatusGroup(hiddenOne, 'completed', true)
+  assert.deepEqual(restoredAtEndOfActive.order, ['pinned', 'running', 'waiting', 'completed'])
+  assert.equal(restoredAtEndOfActive.enabled.completed, true)
 
   const backing = new Map<string, string>()
   const storage = {
@@ -363,12 +385,12 @@ test('displayPreferences normalizes, toggles, reorders, resets, and handles stor
   let notifications = 0
   const unsub = store.subscribe(() => { notifications++ })
 
-  assert.equal(store.move(3, 1), true)
+  assert.equal(store.place('completed', true, 'running', 'before'), true)
   assert.deepEqual(store.getSnapshot().order, ['pinned', 'completed', 'running', 'waiting'])
   assert.equal(isDefaultDisplayPreferences(store.getSnapshot()), false)
   assert.equal(notifications, 1)
 
-  assert.equal(store.setEnabled('completed', false), true)
+  assert.equal(store.place('completed', false), true)
   assert.equal(store.getSnapshot().enabled.completed, false)
   assert.equal(notifications, 2)
 
@@ -389,7 +411,7 @@ test('displayPreferences normalizes, toggles, reorders, resets, and handles stor
     setItem: () => { throw new Error('denied') },
   })
   assert.equal(isDefaultDisplayPreferences(broken.getSnapshot()), true)
-  assert.equal(broken.setEnabled('pinned', false), false)
+  assert.equal(broken.place('pinned', false), false)
   assert.equal(broken.getSnapshot().enabled.pinned, false)
 })
 
@@ -443,8 +465,8 @@ test('useSwitcher preference persists safely and switcher bridge opens Mod+K dia
   assert.equal(openSwitcherSessions(ctx), false)
 })
 
-test('settings panel uses unified card layout, native Button/Switch, and responsive container styles', () => {
-  const { ctx, slotEntries, effects } = createFakeContext()
+test('settings panel uses compact preview bar with trash tray, tooltips, unified card layout, and responsive styles', () => {
+  const { ctx, slotEntries, effects, registerSlot } = createFakeContext()
   const stubReact = {
     ...react,
     useRef: (initial: unknown) => ({ current: initial }),
@@ -459,6 +481,7 @@ test('settings panel uses unified card layout, native Button/Switch, and respons
     throw new Error(`Unexpected module request: ${id}`)
   })
   stubPlugin.apply(ctx)
+  const removeSwitcher = registerSlot({ name: 'shell.overlay', id: 'dsh-workspace-switcher' }, () => null)
   const configComponent = slotEntries.get('plugins.bundle.config')?.[0]?.component as ((props: Record<string, unknown>) => react.ReactElement)
   assert.ok(configComponent)
   const summaryEl = configComponent({ view: 'summary', t: String })
@@ -468,8 +491,12 @@ test('settings panel uses unified card layout, native Button/Switch, and respons
   const serialized = JSON.stringify(rendered, (_k, value) => typeof value === 'function' ? value.name : value)
   assert.match(serialized, /Button/)
   assert.match(serialized, /Switch/)
+  assert.match(serialized, /Tooltip/)
   assert.match(serialized, /dsh-css-card-panel/)
   assert.match(serialized, /dsh-css-head/)
+  assert.match(serialized, /data-dsh-css-preview-pill/)
+  assert.match(serialized, /data-dsh-css-trash/)
+  assert.doesNotMatch(serialized, /dsh-css-item-list/)
   const children = react.Children.toArray((rendered.props as { children?: react.ReactNode }).children) as react.ReactElement[]
   const styleEl = children.find(child => child.type === 'style')
   const cssText = String((styleEl?.props as { children?: unknown } | undefined)?.children ?? '')
@@ -477,5 +504,6 @@ test('settings panel uses unified card layout, native Button/Switch, and respons
   assert.match(cssText, /\[data-dsh-aggregate-member\]/)
   assert.match(cssText, /@container \(max-width: 440px\)/)
   assert.doesNotMatch(cssText, /max-width:\s*560px/)
+  removeSwitcher()
   for (const effect of effects) effect.dispose()
 })
