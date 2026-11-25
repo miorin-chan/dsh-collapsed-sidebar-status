@@ -70,6 +70,7 @@ interface FakeContext {
   }
   uiWorkspace: {
     openSession: (id: string) => void
+    unpinSession: (id: string) => Promise<void>
   }
   shortcuts?: {
     registry?: {
@@ -90,6 +91,7 @@ function createFakeContext() {
   const slotEntries = new Map<string, StoredSlotEntry[]>()
   const slotListeners = new Map<string, Set<() => void>>()
   const openedSessions: string[] = []
+  const unpinnedSessions: string[] = []
 
   const emitSlot = (name: string) => {
     for (const listener of [...(slotListeners.get(name) ?? [])]) listener()
@@ -134,6 +136,9 @@ function createFakeContext() {
       openSession(id) {
         openedSessions.push(id)
       },
+      async unpinSession(id) {
+        unpinnedSessions.push(id)
+      },
     },
     slots: {
       inject(_name, mount) {
@@ -157,7 +162,7 @@ function createFakeContext() {
     },
   }
 
-  return { ctx, effects, registeredLocales, slotEntries, openedSessions, registerSlot }
+  return { ctx, effects, registeredLocales, slotEntries, openedSessions, unpinnedSessions, registerSlot }
 }
 
 type StatusGroup = 'waiting' | 'running' | 'completed' | 'pinned'
@@ -262,6 +267,13 @@ test('registers locales, shell.overlay, and always exposes plugins.bundle.config
   assert.ok(registeredLocales.has('dsh-collapsed-sidebar-status'))
   assert.equal(Object.keys(registeredLocales.get('dsh-collapsed-sidebar-status')!).length, 8)
   assert.equal(slotEntries.get('shell.overlay')?.length, 1)
+  const overlayInject = slotEntries.get('shell.overlay')?.[0]?.inject
+  assert.ok(overlayInject)
+  const injected = overlayInject() as {
+    openSession: (id: string) => void
+    unpinSession: (id: string) => Promise<void>
+  }
+  assert.equal(typeof injected.unpinSession, 'function')
   assert.equal(slotEntries.get('shell.overlay')?.[0]?.options.id, 'dsh-collapsed-sidebar-status')
 
   const configs = slotEntries.get('plugins.bundle.config') ?? []
@@ -508,4 +520,158 @@ test('settings panel uses compact preview bar with trash tray, tooltips, unified
   assert.doesNotMatch(cssText, /max-width:\s*560px/)
   removeSwitcher()
   for (const effect of effects) effect.dispose()
+})
+
+function findElements(
+  node: unknown,
+  predicate: (el: react.ReactElement<Record<string, unknown>>) => boolean,
+): react.ReactElement<Record<string, unknown>>[] {
+  const results: react.ReactElement<Record<string, unknown>>[] = []
+  const visit = (item: unknown) => {
+    if (item === null || item === undefined || typeof item === 'boolean' || typeof item === 'string' || typeof item === 'number') {
+      return
+    }
+    if (Array.isArray(item)) {
+      for (const child of item) visit(child)
+      return
+    }
+    if (react.isValidElement(item)) {
+      const el = item as react.ReactElement<Record<string, unknown>>
+      if (predicate(el)) results.push(el)
+      if (typeof el.type === 'function') {
+        try {
+          visit((el.type as (props: Record<string, unknown>) => unknown)(el.props))
+          return
+        } catch {
+          // Primitive/component with missing browser hooks: inspect direct children instead.
+        }
+      }
+      if (el.props?.children !== undefined) visit(el.props.children)
+    }
+  }
+  visit(node)
+  return results
+}
+
+test('status popover unpin button unpins pinned sessions in pinned and status groups without opening them', async () => {
+  const { ctx, unpinnedSessions, slotEntries, effects } = createFakeContext()
+  const stubReact = {
+    ...react,
+    useRef: (initial: unknown) => ({ current: initial }),
+    useState: (initial: unknown) => [typeof initial === 'function' ? (initial as () => unknown)() : initial, () => {}],
+    useEffect: () => {},
+    useLayoutEffect: () => {},
+    useSyncExternalStore: (_sub: unknown, getSnapshot: () => unknown) => getSnapshot(),
+  }
+  const stubPlugin = registration!.factory((id: string) => {
+    if (id === 'react') return stubReact
+    if (id === 'react/jsx-runtime') return jsxRuntime
+    if (id === 'react-dom') return { ...reactDom, createPortal: (node: unknown) => node }
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
+    throw new Error(`Unexpected module request: ${id}`)
+  })
+  stubPlugin.apply(ctx)
+
+  const overlayEntry = slotEntries.get('shell.overlay')?.[0]
+  const injected = overlayEntry?.inject?.() as { unpinSession: (id: string) => Promise<void> }
+  await injected.unpinSession('s-via-overlay')
+  assert.deepEqual(unpinnedSessions, ['s-via-overlay'])
+
+  const { StatusPopover } = stubPlugin.__test as {
+    StatusPopover: (props: Record<string, unknown>) => react.ReactElement
+  }
+
+  const g = globalThis as unknown as {
+    window: Record<string, unknown>
+  }
+  const prevWindow = g.window
+  g.window = { ...prevWindow, innerWidth: 1200, innerHeight: 800 }
+
+  try {
+    const opened: string[] = []
+    const unpinned: string[] = []
+    let closed = 0
+    const summary = {
+      waiting: [],
+      running: [
+        { id: 's-run-pin', title: 'Running Pinned', pinned: true, group: 'running', updatedAt: 2000, runningSubagentCount: 0 },
+        { id: 's-run-plain', title: 'Running Plain', pinned: false, group: 'running', updatedAt: 1000, runningSubagentCount: 0 },
+      ],
+      completed: [],
+      pinned: [
+        { id: 's-pin', title: 'Pinned Session', pinned: true, group: 'pinned', updatedAt: 500, runningSubagentCount: 0 },
+      ],
+      byGroup: {
+        waiting: [],
+        running: [
+          { id: 's-run-pin', title: 'Running Pinned', pinned: true, group: 'running', updatedAt: 2000, runningSubagentCount: 0 },
+          { id: 's-run-plain', title: 'Running Plain', pinned: false, group: 'running', updatedAt: 1000, runningSubagentCount: 0 },
+        ],
+        completed: [],
+        pinned: [
+          { id: 's-pin', title: 'Pinned Session', pinned: true, group: 'pinned', updatedAt: 500, runningSubagentCount: 0 },
+        ],
+      },
+      counts: { waiting: 0, running: 2, completed: 0, pinned: 1, total: 3 },
+    }
+
+    const anchorEl = {
+      getBoundingClientRect: () => ({ top: 8, left: 40, bottom: 36, right: 120, width: 80, height: 28 }),
+      ownerDocument: { body: {} },
+    }
+
+    const popoverEl = StatusPopover({
+      anchorEl,
+      mode: 'header-seat',
+      summary,
+      order: ['pinned', 'running', 'waiting', 'completed'],
+      enabled: { pinned: true, running: true, waiting: true, completed: true },
+      currentSessionId: undefined,
+      t: (key: string) => key,
+      workspaceT: (key: string) => (key === 'actions.unpin' ? 'Unpin' : key),
+      onOpenSession: (id: string) => { opened.push(id) },
+      onUnpinSession: async (id: string) => { unpinned.push(id) },
+      onClose: () => { closed++ },
+    })
+
+    const unpinBtns = findElements(popoverEl, el => el.props['data-dsh-css-unpin'] !== undefined)
+    assert.deepEqual(unpinBtns.map(btn => btn.props['data-dsh-css-unpin']), ['s-pin', 's-run-pin'])
+
+    for (const btn of unpinBtns) {
+      assert.equal(btn.props['aria-label'], 'Unpin')
+      ;(btn.props.onClick as () => void)()
+    }
+    await Promise.resolve()
+    assert.deepEqual(unpinned, ['s-pin', 's-run-pin'])
+    assert.deepEqual(opened, [])
+    assert.equal(closed, 0)
+
+    const rowBtns = findElements(popoverEl, el => el.props['data-dsh-css-row'] !== undefined)
+    assert.equal(rowBtns.length, 3)
+    ;(rowBtns[2]!.props.onClick as () => void)()
+    assert.deepEqual(opened, ['s-run-plain'])
+    assert.equal(closed, 1)
+
+    // Verify rejected unpinSession promise is handled without throwing an unhandled rejection.
+    const rejectingEl = StatusPopover({
+      anchorEl,
+      mode: 'header-seat',
+      summary,
+      order: ['pinned', 'running', 'waiting', 'completed'],
+      enabled: { pinned: true, running: true, waiting: true, completed: true },
+      currentSessionId: undefined,
+      t: (key: string) => key,
+      workspaceT: (key: string) => key,
+      onOpenSession: () => {},
+      onUnpinSession: async () => { throw new Error('rpc failed') },
+      onClose: () => {},
+    })
+    const rejectingBtn = findElements(rejectingEl, el => el.props['data-dsh-css-unpin'] === 's-pin')[0]!
+    assert.equal(rejectingBtn.props['aria-label'], 'popover.unpin', 'falls back to plugin locale when workspaceT returns key')
+    ;(rejectingBtn.props.onClick as () => void)()
+    await new Promise(resolve => setTimeout(resolve, 10))
+  } finally {
+    g.window = prevWindow
+    for (const effect of effects) effect.dispose()
+  }
 })

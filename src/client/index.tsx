@@ -50,6 +50,7 @@ const CONFIG_SLOT = 'plugins.bundle.config'
 
 interface OverlayInjected {
   readonly openSession: (id: SessionId) => void
+  readonly unpinSession: (id: SessionId) => Promise<void>
   readonly openSwitcher: () => boolean
   readonly workspaceT: PropsLocale<'workspace'>['t']
   readonly hooks: {
@@ -83,6 +84,7 @@ function CollapsedStatusOverlay({
   useSwitcherAvailable,
   useUseSwitcher,
   openSession,
+  unpinSession,
   openSwitcher,
   workspaceT,
   t,
@@ -192,6 +194,7 @@ function CollapsedStatusOverlay({
               t={t}
               workspaceT={workspaceT}
               onOpenSession={openSession}
+              onUnpinSession={unpinSession}
               onClose={() => { setOpen(false) }}
             />
           )}
@@ -243,6 +246,7 @@ export function apply(ctx: Context): void {
     locale: NS,
     inject: (): OverlayInjected => ({
       openSession: id => ctx.uiWorkspace.openSession(id),
+      unpinSession: id => Promise.resolve(ctx.uiWorkspace.unpinSession(id)),
       openSwitcher: () => openSwitcherSessions(ctx as Parameters<typeof openSwitcherSessions>[0]),
       workspaceT,
       hooks: {
@@ -272,6 +276,7 @@ export const __test = {
   openSwitcherSessions,
   placeStatusGroup,
   resolveWorkspaceName,
+  StatusPopover,
   summarizeSessions,
   toMillis,
 }

@@ -1,4 +1,4 @@
-import { IconPinFillRegular, MenuSurface, StateDot, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconPinFillRegular, MenuSurface, StateDot, Tooltip, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -22,6 +22,7 @@ interface StatusPopoverProps {
   readonly t: TranslateFn
   readonly workspaceT: WorkspaceTranslateFn
   readonly onOpenSession: (id: SessionId) => void
+  readonly onUnpinSession: (id: SessionId) => Promise<void>
   readonly onClose: () => void
 }
 
@@ -66,6 +67,42 @@ function rowMetaLabel(session: SalientSession, now: number, t: TranslateFn, work
   return formatRelativeStamp(session.updatedAt, now, t)
 }
 
+function resolveUnpinLabel(workspaceT: WorkspaceTranslateFn, t: TranslateFn): string {
+  const hostLabel = workspaceT('actions.unpin')
+  return hostLabel !== 'actions.unpin' ? hostLabel : t('popover.unpin')
+}
+
+function UnpinButton({
+  sessionId,
+  label,
+  size,
+  trailing,
+  disabled,
+  onUnpin,
+}: {
+  readonly sessionId: SessionId
+  readonly label: string
+  readonly size: number
+  readonly trailing?: boolean
+  readonly disabled: boolean
+  readonly onUnpin: (id: SessionId) => void
+}): ReactNode {
+  return (
+    <Tooltip label={label} side="top" delayMs={300} portal>
+      <button
+        type="button"
+        className={trailing ? 'dsh-css-unpin-btn dsh-css-unpin-btn-trailing' : 'dsh-css-unpin-btn'}
+        data-dsh-css-unpin={sessionId}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => { onUnpin(sessionId) }}
+      >
+        <IconPinFillRegular size={size} />
+      </button>
+    </Tooltip>
+  )
+}
+
 function computePopoverPosition(
   anchorRect: DOMRect,
   popoverWidth: number,
@@ -103,14 +140,24 @@ export function StatusPopover({
   t,
   workspaceT,
   onOpenSession,
+  onUnpinSession,
   onClose,
 }: StatusPopoverProps): ReactNode {
   const surfaceRef = useRef<HTMLDivElement>(null)
+  const mountedRef = useRef(true)
   const [now, setNow] = useState(Date.now)
+  const [unpinningIds, setUnpinningIds] = useState<ReadonlySet<SessionId>>(() => new Set())
   const [position, setPosition] = useState<{ readonly top: number; readonly left: number }>(() => {
     const rect = anchorEl.getBoundingClientRect()
     return computePopoverPosition(rect, 300, 260, mode, window.innerWidth, window.innerHeight)
   })
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60000)
@@ -170,10 +217,35 @@ export function StatusPopover({
     }
   }, [anchorEl, onClose])
 
+  const handleUnpin = async (sessionId: SessionId): Promise<void> => {
+    if (unpinningIds.has(sessionId)) return
+    setUnpinningIds(prev => {
+      const next = new Set(prev)
+      next.add(sessionId)
+      return next
+    })
+    try {
+      await onUnpinSession(sessionId)
+    } catch {
+      // Host uiWorkspace.unpinSession surfaces failures via Workspace notice.
+    } finally {
+      if (mountedRef.current) {
+        setUnpinningIds(prev => {
+          if (!prev.has(sessionId)) return prev
+          const next = new Set(prev)
+          next.delete(sessionId)
+          return next
+        })
+      }
+    }
+  }
+
   const handleListKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
     const rows = [...(surfaceRef.current?.querySelectorAll<HTMLButtonElement>('[data-dsh-css-row]') ?? [])]
     if (rows.length === 0) return
-    const currentIndex = rows.indexOf(event.currentTarget.ownerDocument.activeElement as HTMLButtonElement)
+    const activeEl = event.currentTarget.ownerDocument.activeElement as HTMLElement | null
+    const activeRow = (activeEl?.closest('.dsh-css-row-item')?.querySelector('[data-dsh-css-row]') ?? activeEl) as HTMLButtonElement | null
+    const currentIndex = activeRow !== null ? rows.indexOf(activeRow) : -1
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       const next = currentIndex < 0 ? 0 : (currentIndex + 1) % rows.length
@@ -195,6 +267,7 @@ export function StatusPopover({
     .filter(id => enabled[id] && summary.byGroup[id].length > 0)
     .map(id => ({ id, items: summary.byGroup[id] }))
 
+  const unpinLabel = resolveUnpinLabel(workspaceT, t)
   const Surface = MenuSurface ?? 'div'
 
   const content = (
@@ -229,43 +302,62 @@ export function StatusPopover({
                   const title = sessionDisplayTitle(session, workspaceT)
                   const meta = rowMetaLabel(session, now, t, workspaceT)
                   const current = session.id === currentSessionId
+                  const unpinning = unpinningIds.has(session.id)
                   return (
-                    <button
+                    <div
                       key={session.id}
-                      type="button"
-                      data-dsh-css-row=""
+                      className="dsh-css-row-item"
+                      data-dsh-css-row-item=""
                       data-current={current || undefined}
-                      className="dsh-css-row"
-                      title={session.workspaceName ? `${title} · ${session.workspaceName}` : title}
-                      onClick={() => {
-                        onOpenSession(session.id)
-                        onClose()
-                      }}
                     >
-                      <span className="dsh-css-row-dot" aria-hidden="true">
-                        {dotState !== undefined ? (
-                          <StateDot state={dotState} size={12} />
-                        ) : (
-                          <span className="dsh-css-pin-glyph">
-                            <IconPinFillRegular size={12} />
+                      {group.id === 'pinned' && (
+                        <UnpinButton
+                          sessionId={session.id}
+                          label={unpinLabel}
+                          size={12}
+                          disabled={unpinning}
+                          onUnpin={id => { void handleUnpin(id) }}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        data-dsh-css-row=""
+                        data-current={current || undefined}
+                        className="dsh-css-row"
+                        title={session.workspaceName ? `${title} · ${session.workspaceName}` : title}
+                        onClick={() => {
+                          onOpenSession(session.id)
+                          onClose()
+                        }}
+                      >
+                        {dotState !== undefined && (
+                          <span className="dsh-css-row-dot" aria-hidden="true">
+                            <StateDot state={dotState} size={12} />
                           </span>
                         )}
-                      </span>
-                      <span className="dsh-css-row-body">
-                        <span className="dsh-css-row-title">{title}</span>
-                        {session.workspaceName !== undefined && (
-                          <span className="dsh-css-row-workspace">{session.workspaceName}</span>
-                        )}
-                      </span>
-                      {meta !== '' && (
-                        <span className="dsh-css-row-meta" data-state={group.id === 'waiting' ? 'warning' : undefined}>
-                          {meta}
+                        <span className="dsh-css-row-body">
+                          <span className="dsh-css-row-title">{title}</span>
+                          {session.workspaceName !== undefined && (
+                            <span className="dsh-css-row-workspace">{session.workspaceName}</span>
+                          )}
                         </span>
-                      )}
+                        {meta !== '' && (
+                          <span className="dsh-css-row-meta" data-state={group.id === 'waiting' ? 'warning' : undefined}>
+                            {meta}
+                          </span>
+                        )}
+                      </button>
                       {group.id !== 'pinned' && session.pinned && (
-                        <IconPinFillRegular size={11} className="dsh-css-row-pin" />
+                        <UnpinButton
+                          sessionId={session.id}
+                          label={unpinLabel}
+                          size={11}
+                          trailing
+                          disabled={unpinning}
+                          onUnpin={id => { void handleUnpin(id) }}
+                        />
                       )}
-                    </button>
+                    </div>
                   )
                 })}
               </section>

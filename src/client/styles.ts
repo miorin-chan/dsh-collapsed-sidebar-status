@@ -91,12 +91,6 @@ export const PLUGIN_CSS = `
   color: var(--dsw-alias-label-tertiary);
 }
 
-.dsh-css-row-pin {
-  flex: none;
-  color: var(--dsw-alias-label-caption);
-  margin-inline-start: 2px;
-}
-
 .dsh-css-popover {
   position: fixed;
   z-index: 1100;
@@ -171,13 +165,34 @@ export const PLUGIN_CSS = `
   font-variant-numeric: tabular-nums;
 }
 
+.dsh-css-row-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border-radius: var(--dsw-radius-sm, 6px);
+}
+
+.dsh-css-row-item[data-current='true'] {
+  background: var(--dsw-alias-interactive-bg-selected, var(--dsw-alias-interactive-bg-hover));
+}
+
+@media (hover: hover) {
+  .dsh-css-row-item:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
 .dsh-css-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
   box-sizing: border-box;
-  padding: 6px 8px;
+  padding: 6px 4px 6px 0;
   border: none;
   border-radius: var(--dsw-radius-sm, 6px);
   background: transparent;
@@ -187,29 +202,55 @@ export const PLUGIN_CSS = `
   cursor: pointer;
 }
 
-.dsh-css-row[data-current='true'] {
-  background: var(--dsw-alias-interactive-bg-selected, var(--dsw-alias-interactive-bg-hover));
-}
-
-@media (hover: hover) {
-  .dsh-css-row:hover {
-    background: var(--dsw-alias-interactive-bg-hover);
-  }
-}
-
 .dsh-css-row:focus-visible {
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -2px;
-  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .dsh-css-row-dot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 22px;
+  height: 22px;
   flex: none;
+}
+
+.dsh-css-unpin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  flex: none;
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.dsh-css-unpin-btn-trailing {
+  color: var(--dsw-alias-label-caption);
+}
+
+.dsh-css-unpin-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .dsh-css-unpin-btn:not(:disabled):hover {
+    background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-interactive-bg-hover));
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.dsh-css-unpin-btn:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -1px;
 }
 
 .dsh-css-row-body {
@@ -258,7 +299,8 @@ export const PLUGIN_CSS = `
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dsh-css-pill {
+  .dsh-css-pill,
+  .dsh-css-unpin-btn {
     transition: none;
   }
 }
