@@ -3,7 +3,7 @@ import type { StorageLike } from './use-switcher'
 
 export const DISPLAY_PREFS_STORAGE_KEY = 'dsh.collapsed-sidebar-status.display.v1'
 
-export const ALL_STATUS_GROUPS = ['waiting', 'running', 'completed', 'pinned'] as const
+export const ALL_STATUS_GROUPS = ['pinned', 'running', 'waiting', 'completed'] as const
 export type StatusGroup = (typeof ALL_STATUS_GROUPS)[number]
 
 export interface DisplayPreferences {

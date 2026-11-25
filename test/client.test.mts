@@ -342,7 +342,7 @@ test('summarizeSessions includes pinned sessions, respects precedence & toggles,
 })
 
 test('displayPreferences normalizes, toggles, reorders, resets, and handles storage failures', () => {
-  assert.deepEqual(ALL_STATUS_GROUPS, ['waiting', 'running', 'completed', 'pinned'])
+  assert.deepEqual(ALL_STATUS_GROUPS, ['pinned', 'running', 'waiting', 'completed'])
   assert.deepEqual(
     normalizeDisplayPreferences({ order: ['pinned', 'bogus', 'waiting', 'pinned'], enabled: { completed: false } }),
     {
@@ -350,7 +350,7 @@ test('displayPreferences normalizes, toggles, reorders, resets, and handles stor
       enabled: { waiting: true, running: true, completed: false, pinned: true },
     },
   )
-  assert.deepEqual(moveStatusGroup(['waiting', 'running', 'completed', 'pinned'], 3, 1), ['waiting', 'pinned', 'running', 'completed'])
+  assert.deepEqual(moveStatusGroup(['pinned', 'running', 'waiting', 'completed'], 3, 1), ['pinned', 'completed', 'running', 'waiting'])
 
   const backing = new Map<string, string>()
   const storage = {
@@ -364,7 +364,7 @@ test('displayPreferences normalizes, toggles, reorders, resets, and handles stor
   const unsub = store.subscribe(() => { notifications++ })
 
   assert.equal(store.move(3, 1), true)
-  assert.deepEqual(store.getSnapshot().order, ['waiting', 'pinned', 'running', 'completed'])
+  assert.deepEqual(store.getSnapshot().order, ['pinned', 'completed', 'running', 'waiting'])
   assert.equal(isDefaultDisplayPreferences(store.getSnapshot()), false)
   assert.equal(notifications, 1)
 
