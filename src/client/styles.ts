@@ -310,7 +310,7 @@ export const SETTINGS_CSS = `
 .dsh-css-settings-root {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
   container-type: inline-size;
   color: var(--dsw-alias-label-primary);
@@ -334,22 +334,26 @@ export const SETTINGS_CSS = `
   color: var(--dsw-alias-label-primary);
 }
 
-.dsh-css-card-panel {
+.dsh-css-list {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: var(--dsw-radius-lg, 16px);
-  background: var(--dsw-alias-card-fill);
-  overflow: hidden;
 }
 
 .dsh-css-preview-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 10px 12px;
+  padding: 12px 0;
+}
+
+.dsh-css-preview-bar:first-child {
+  padding-top: 4px;
+}
+
+.dsh-css-preview-bar:last-child {
+  padding-bottom: 4px;
 }
 
 .dsh-css-preview-left {
@@ -525,22 +529,20 @@ export const SETTINGS_CSS = `
 
 .dsh-css-icon {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  box-sizing: border-box;
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: var(--dsw-radius-sm, 8px);
-  background: var(--dsw-alias-bg-layer-2);
+  width: 20px;
+  height: 20px;
+  align-self: flex-start;
+  margin-top: 2px;
   color: var(--dsw-alias-label-secondary);
-  flex: none;
 }
 
 .dsh-css-copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   flex: 1;
   min-width: 0;
 }
@@ -564,16 +566,21 @@ export const SETTINGS_CSS = `
 .dsh-css-switcher-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
   min-width: 0;
-  padding: 12px 14px;
-  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  padding: 12px 0;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+}
+
+.dsh-css-switcher-row:last-child {
+  padding-bottom: 4px;
 }
 
 .dsh-css-control {
   display: inline-flex;
   flex: none;
   align-items: center;
+  margin-inline-start: 4px;
 }
 
 @container (max-width: 440px) {
@@ -588,13 +595,14 @@ export const SETTINGS_CSS = `
   }
 
   .dsh-css-copy {
-    flex: 1 1 calc(100% - 44px);
+    flex: 1 1 calc(100% - 32px);
   }
 
   .dsh-css-control {
     width: 100%;
     box-sizing: border-box;
-    padding-inline-start: 44px;
+    margin-inline-start: 0;
+    padding-inline-start: 32px;
   }
 }
 

@@ -504,7 +504,7 @@ test('settings panel uses compact preview bar with trash tray, tooltips, unified
   assert.match(serialized, /Button/)
   assert.match(serialized, /Switch/)
   assert.match(serialized, /Tooltip/)
-  assert.match(serialized, /dsh-css-card-panel/)
+  assert.match(serialized, /dsh-css-list/)
   assert.match(serialized, /dsh-css-head/)
   assert.match(serialized, /data-dsh-css-preview-pill/)
   assert.match(serialized, /data-dsh-css-trash/)
@@ -512,7 +512,7 @@ test('settings panel uses compact preview bar with trash tray, tooltips, unified
   const children = react.Children.toArray((rendered.props as { children?: react.ReactNode }).children) as react.ReactElement[]
   const styleEl = children.find(child => child.type === 'style')
   const cssText = String((styleEl?.props as { children?: unknown } | undefined)?.children ?? '')
-  assert.match(cssText, /--dsw-alias-card-fill/)
+  assert.doesNotMatch(cssText, /--dsw-alias-card-fill/)
   assert.match(cssText, /\.dsh-css-pill\s*\{[^}]*border:\s*0\.5px solid transparent;[^}]*background:\s*transparent;/s)
   assert.doesNotMatch(cssText, /--dsw-alias-bg-layer-1/)
   assert.match(cssText, /\[data-dsh-aggregate-member\]/)

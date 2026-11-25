@@ -178,7 +178,7 @@ export function StatusSettings({
         <h4 className="dsh-css-heading">{t('setting.section.title')}</h4>
       </div>
 
-      <div className="dsh-css-card-panel">
+      <div className="dsh-css-list">
         <div className="dsh-css-preview-bar" data-dsh-css-preview="">
           <div className="dsh-css-preview-left">
             <Tooltip label={t('setting.preview.tooltip')} side="top" delayMs={250} portal>
