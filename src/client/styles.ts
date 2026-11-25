@@ -3,7 +3,7 @@ export const PLUGIN_CSS = `
   display: inline-flex;
   align-items: center;
   flex: none;
-  margin-inline-start: 8px;
+  margin-inline-start: 4px;
   -webkit-app-region: no-drag;
 }
 
@@ -31,10 +31,10 @@ export const PLUGIN_CSS = `
   justify-content: center;
   gap: 8px;
   height: 28px;
-  padding: 0 9px;
-  border: 0.5px solid var(--dsw-alias-border-l2);
+  padding: 0 8px;
+  border: 0.5px solid transparent;
   border-radius: var(--dsw-radius-sm, 6px);
-  background: var(--dsw-alias-bg-layer-1);
+  background: transparent;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 12px;
@@ -56,12 +56,12 @@ export const PLUGIN_CSS = `
 
 .dsh-css-pill[data-open='true'] {
   background: var(--dsw-alias-interactive-bg-hover);
-  border-color: var(--dsw-alias-border-l1);
+  border-color: transparent;
   color: var(--dsw-alias-label-primary);
 }
 
 @media (hover: hover) {
-  .dsh-css-pill:hover {
+  .dsh-css-pill:not(.dsh-css-preview-dock):hover {
     background: var(--dsw-alias-interactive-bg-hover);
     color: var(--dsw-alias-label-primary);
   }
@@ -330,7 +330,7 @@ export const SETTINGS_CSS = `
 .dsh-css-preview-chrome {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
   flex-wrap: wrap;
 }
@@ -344,22 +344,24 @@ export const SETTINGS_CSS = `
   box-sizing: border-box;
   border-radius: var(--dsw-radius-sm, 8px);
   color: var(--dsw-alias-label-secondary);
-  background: var(--dsw-alias-bg-layer-2);
-  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: transparent;
+  border: none;
   flex: none;
 }
 
 .dsh-css-preview-dock {
-  padding: 0 4px;
+  padding: 0 2px;
   gap: 2px;
   min-width: 64px;
   cursor: default;
+  border: 1px dashed transparent;
+  background: transparent;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
+.dsh-css-preview-dock[data-empty='true'],
 .dsh-css-preview-dock[data-drag-target='true'] {
-  border-style: dashed;
-  border-color: var(--dsw-alias-border-l1);
+  border-color: var(--dsw-alias-border-l2);
 }
 
 .dsh-css-preview-dock[data-drop-active='true'] {

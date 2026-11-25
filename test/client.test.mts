@@ -501,6 +501,8 @@ test('settings panel uses compact preview bar with trash tray, tooltips, unified
   const styleEl = children.find(child => child.type === 'style')
   const cssText = String((styleEl?.props as { children?: unknown } | undefined)?.children ?? '')
   assert.match(cssText, /--dsw-alias-card-fill/)
+  assert.match(cssText, /\.dsh-css-pill\s*\{[^}]*border:\s*0\.5px solid transparent;[^}]*background:\s*transparent;/s)
+  assert.doesNotMatch(cssText, /--dsw-alias-bg-layer-1/)
   assert.match(cssText, /\[data-dsh-aggregate-member\]/)
   assert.match(cssText, /@container \(max-width: 440px\)/)
   assert.doesNotMatch(cssText, /max-width:\s*560px/)

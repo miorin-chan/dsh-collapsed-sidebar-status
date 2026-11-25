@@ -192,6 +192,7 @@ export function StatusSettings({
               <div
                 className="dsh-css-pill dsh-css-preview-dock"
                 data-dsh-css-preview-pill=""
+                data-empty={activeGroups.length === 0 || undefined}
                 data-drag-target={draggingHidden || undefined}
                 data-drop-active={pillDropOver || undefined}
                 onDragOver={handlePillDragOver}
