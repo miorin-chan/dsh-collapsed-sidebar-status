@@ -1,0 +1,267 @@
+import { MenuSurface, StateDot, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import type { AnchorLayoutMode } from './anchor'
+import type { NS } from './labels'
+import type { SalientSession, StatusGroup, StatusSummary, WaitingKind } from './status-model'
+
+type TranslateFn = PropsLocale<typeof NS>['t']
+type WorkspaceTranslateFn = PropsLocale<'workspace'>['t']
+
+interface StatusPopoverProps {
+  readonly anchorEl: HTMLElement
+  readonly mode: AnchorLayoutMode
+  readonly summary: StatusSummary
+  readonly currentSessionId: SessionId | undefined
+  readonly t: TranslateFn
+  readonly workspaceT: WorkspaceTranslateFn
+  readonly onOpenSession: (id: SessionId) => void
+  readonly onClose: () => void
+}
+
+const DOT_STATE_BY_GROUP: Readonly<Record<StatusGroup, StateDotState>> = {
+  waiting: 'warning',
+  running: 'ongoing',
+  completed: 'done',
+}
+
+const COMPACT_WAITING_KEY: Readonly<Record<WaitingKind, 'status.compact.approval' | 'status.compact.planReview' | 'status.compact.answer'>> = {
+  approval: 'status.compact.approval',
+  'plan-review': 'status.compact.planReview',
+  question: 'status.compact.answer',
+}
+
+const RELATIVE_TIME_KEY = {
+  now: 'time.now',
+  minutes: 'time.minutes',
+  hours: 'time.hours',
+  days: 'time.days',
+  months: 'time.months',
+  years: 'time.years',
+} as const
+
+function formatRelativeStamp(updatedAt: number, now: number, t: TranslateFn): string {
+  if (updatedAt <= 0) return ''
+  const bucket = typeof relativeTime === 'function'
+    ? relativeTime(updatedAt, now)
+    : { unit: 'now' as const, n: 0 }
+  return t(RELATIVE_TIME_KEY[bucket.unit], bucket.unit === 'now' ? undefined : { n: bucket.n })
+}
+
+function sessionDisplayTitle(session: SalientSession, workspaceT: WorkspaceTranslateFn): string {
+  if (session.blank) return workspaceT('session.new')
+  return session.title !== '' ? session.title : workspaceT('session.untitled')
+}
+
+function rowMetaLabel(session: SalientSession, now: number, t: TranslateFn, workspaceT: WorkspaceTranslateFn): string {
+  if (session.group === 'waiting' && session.waitingKind !== undefined) {
+    return workspaceT(COMPACT_WAITING_KEY[session.waitingKind])
+  }
+  return formatRelativeStamp(session.updatedAt, now, t)
+}
+
+function computePopoverPosition(
+  anchorRect: DOMRect,
+  popoverWidth: number,
+  popoverHeight: number,
+  mode: AnchorLayoutMode,
+  viewportWidth: number,
+  viewportHeight: number,
+): { readonly top: number; readonly left: number } {
+  const margin = 12
+  const gap = 6
+  if (mode === 'rail') {
+    const rightSpace = viewportWidth - anchorRect.right - margin - gap
+    const left = rightSpace >= popoverWidth
+      ? anchorRect.right + gap
+      : Math.max(margin, Math.min(anchorRect.right + gap, viewportWidth - popoverWidth - margin))
+    const top = Math.max(margin, Math.min(anchorRect.top, viewportHeight - popoverHeight - margin))
+    return { top, left }
+  }
+  const left = Math.max(margin, Math.min(anchorRect.left, viewportWidth - popoverWidth - margin))
+  const belowTop = anchorRect.bottom + gap
+  const fitsBelow = belowTop + popoverHeight + margin <= viewportHeight
+  const top = fitsBelow
+    ? belowTop
+    : Math.max(margin, Math.min(anchorRect.top - popoverHeight - gap, viewportHeight - popoverHeight - margin))
+  return { top, left }
+}
+
+export function StatusPopover({
+  anchorEl,
+  mode,
+  summary,
+  currentSessionId,
+  t,
+  workspaceT,
+  onOpenSession,
+  onClose,
+}: StatusPopoverProps): ReactNode {
+  const surfaceRef = useRef<HTMLDivElement>(null)
+  const [now, setNow] = useState(Date.now)
+  const [position, setPosition] = useState<{ readonly top: number; readonly left: number }>(() => {
+    const rect = anchorEl.getBoundingClientRect()
+    return computePopoverPosition(rect, 300, 260, mode, window.innerWidth, window.innerHeight)
+  })
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useLayoutEffect(() => {
+    const updatePosition = () => {
+      const rect = anchorEl.getBoundingClientRect()
+      const surface = surfaceRef.current
+      const width = surface?.offsetWidth || 300
+      const height = surface?.offsetHeight || 260
+      setPosition(computePopoverPosition(rect, width, height, mode, window.innerWidth, window.innerHeight))
+    }
+    updatePosition()
+    const observer = typeof ResizeObserver === 'function' && surfaceRef.current !== null
+      ? new ResizeObserver(updatePosition)
+      : undefined
+    if (surfaceRef.current !== null) observer?.observe(surfaceRef.current)
+    window.addEventListener('resize', updatePosition)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', updatePosition)
+    }
+  }, [anchorEl, mode, summary.counts.total])
+
+  useEffect(() => {
+    const surface = surfaceRef.current
+    const firstRow = surface?.querySelector<HTMLButtonElement>('[data-dsh-css-row]')
+    firstRow?.focus({ preventScroll: true })
+  }, [])
+
+  useEffect(() => {
+    const doc = anchorEl.ownerDocument
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (target === null) return
+      if (anchorEl.contains(target) || surfaceRef.current?.contains(target)) return
+      onClose()
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        onClose()
+        anchorEl.focus({ preventScroll: true })
+      }
+    }
+    const onBlur = () => { onClose() }
+    doc.addEventListener('pointerdown', onPointerDown, true)
+    doc.addEventListener('keydown', onKeyDown, true)
+    doc.defaultView?.addEventListener('blur', onBlur)
+    return () => {
+      doc.removeEventListener('pointerdown', onPointerDown, true)
+      doc.removeEventListener('keydown', onKeyDown, true)
+      doc.defaultView?.removeEventListener('blur', onBlur)
+    }
+  }, [anchorEl, onClose])
+
+  const handleListKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
+    const rows = [...(surfaceRef.current?.querySelectorAll<HTMLButtonElement>('[data-dsh-css-row]') ?? [])]
+    if (rows.length === 0) return
+    const currentIndex = rows.indexOf(event.currentTarget.ownerDocument.activeElement as HTMLButtonElement)
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      const next = currentIndex < 0 ? 0 : (currentIndex + 1) % rows.length
+      rows[next]?.focus({ preventScroll: true })
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      const prev = currentIndex <= 0 ? rows.length - 1 : currentIndex - 1
+      rows[prev]?.focus({ preventScroll: true })
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      rows[0]?.focus({ preventScroll: true })
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      rows[rows.length - 1]?.focus({ preventScroll: true })
+    }
+  }
+
+  const candidateGroups: readonly { readonly id: StatusGroup; readonly items: readonly SalientSession[] }[] = [
+    { id: 'waiting', items: summary.waiting },
+    { id: 'running', items: summary.running },
+    { id: 'completed', items: summary.completed },
+  ]
+  const groups = candidateGroups.filter(group => group.items.length > 0)
+
+  const Surface = MenuSurface ?? 'div'
+
+  const content = (
+    <Surface
+      ref={surfaceRef}
+      compact
+      phase="enter"
+      role="dialog"
+      aria-label={t('popover.title')}
+      data-dsh-collapsed-sidebar-status-popover=""
+      className="dsh-css-popover"
+      style={{ top: `${position.top}px`, left: `${position.left}px` }}
+      onKeyDown={handleListKeyDown}
+    >
+      <div className="dsh-css-popover-header">
+        <span className="dsh-css-popover-title">{t('popover.title')}</span>
+        <span className="dsh-css-popover-total">{summary.counts.total}</span>
+      </div>
+      {groups.length === 0 ? (
+        <div className="dsh-css-popover-empty" role="status">{t('popover.empty')}</div>
+      ) : (
+        <div className="dsh-css-popover-scroll">
+          {groups.map(group => (
+            <section key={group.id} className="dsh-css-group" aria-label={t(`group.${group.id}`)}>
+              <div className="dsh-css-group-heading">
+                <span>{t(`group.${group.id}`)}</span>
+                <span className="dsh-css-group-count">{group.items.length}</span>
+              </div>
+              {group.items.map(session => {
+                const title = sessionDisplayTitle(session, workspaceT)
+                const meta = rowMetaLabel(session, now, t, workspaceT)
+                const current = session.id === currentSessionId
+                return (
+                  <button
+                    key={session.id}
+                    type="button"
+                    data-dsh-css-row=""
+                    data-current={current || undefined}
+                    className="dsh-css-row"
+                    title={session.workspaceName ? `${title} · ${session.workspaceName}` : title}
+                    onClick={() => {
+                      onOpenSession(session.id)
+                      onClose()
+                    }}
+                  >
+                    <span className="dsh-css-row-dot" aria-hidden="true">
+                      <StateDot state={DOT_STATE_BY_GROUP[group.id]} size={12} />
+                    </span>
+                    <span className="dsh-css-row-body">
+                      <span className="dsh-css-row-title">{title}</span>
+                      {session.workspaceName !== undefined && (
+                        <span className="dsh-css-row-workspace">{session.workspaceName}</span>
+                      )}
+                    </span>
+                    {meta !== '' && (
+                      <span className="dsh-css-row-meta" data-state={group.id === 'waiting' ? 'warning' : undefined}>
+                        {meta}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </section>
+          ))}
+        </div>
+      )}
+    </Surface>
+  )
+
+  return createPortal(content, anchorEl.ownerDocument.body)
+}

@@ -1,0 +1,5 @@
+# Activates the bundle. The Host half is inert; the Client half ships through
+# package.json `dsh.client` and carries Collapsed sidebar status.
+- insert:
+    - id: dsh-collapsed-sidebar-status
+      name: '@miorin/dsh-collapsed-sidebar-status'

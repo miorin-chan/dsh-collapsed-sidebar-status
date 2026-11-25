@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Estado con barra lateral plegada",
+    "description": "Muestra junto al botón de expandir los contadores de sesiones en ejecución, en espera y completadas al plegar la barra lateral, con acceso rápido.",
+    "detail": "docs/DETAIL.es.md"
+  }
+}

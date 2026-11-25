@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="dsh-css-panel" x1="5" y1="6" x2="31" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8FA4F6"/>
+      <stop offset="1" stop-color="#4E56D4"/>
+    </linearGradient>
+    <linearGradient id="dsh-css-badge" x1="15" y1="18" x2="33" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#EEF2FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="7" width="24" height="22" rx="5" fill="url(#dsh-css-panel)"/>
+  <rect x="7.5" y="9.5" width="5.5" height="17" rx="2.5" fill="#FFFFFF" fill-opacity="0.28"/>
+  <path d="M10.25 13.5v2.2" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="13" y="16" width="20" height="11.5" rx="5.75" fill="url(#dsh-css-badge)" stroke="#4E56D4" stroke-width="1.5"/>
+  <circle cx="18.2" cy="21.75" r="2.1" fill="#F59E0B"/>
+  <circle cx="23" cy="21.75" r="2.1" fill="#4E56D4"/>
+  <circle cx="27.8" cy="21.75" r="2.1" fill="#10B981"/>
+</svg>
