@@ -29,11 +29,18 @@ await import('../client.js')
 
 assert.equal(registration!.id, '@miorin/dsh-collapsed-sidebar-status')
 
+const fakeIcon = (props: Record<string, unknown>) => react.createElement('svg', props)
 const fakePrimitives = {
   MenuSurface: (props: Record<string, unknown>) => react.createElement('div', props),
   StateDot: (props: Record<string, unknown>) => react.createElement('span', props),
   Switch: (props: Record<string, unknown>) => react.createElement('button', props),
   Tooltip: (props: Record<string, unknown>) => props.children,
+  IconPinFillRegular: fakeIcon,
+  IconDragHandleOutlineRegular: fakeIcon,
+  IconChevronUpOutlineRegular: fakeIcon,
+  IconChevronDownOutlineRegular: fakeIcon,
+  IconRefreshOutlineRegular: fakeIcon,
+  IconPanelLeftOutlineRegular: fakeIcon,
   relativeTime: (at: number, now: number) => {
     const diff = Math.max(0, now - at)
     if (diff < 60_000) return { unit: 'now', n: 0 }
@@ -153,13 +160,36 @@ function createFakeContext() {
   return { ctx, effects, registeredLocales, slotEntries, openedSessions, registerSlot }
 }
 
+type StatusGroup = 'waiting' | 'running' | 'completed' | 'pinned'
+interface DisplayPreferences {
+  order: readonly StatusGroup[]
+  enabled: Readonly<Record<StatusGroup, boolean>>
+}
+
 const {
+  ALL_STATUS_GROUPS,
+  DISPLAY_PREFS_STORAGE_KEY,
+  createDisplayPreferences,
   createUseSwitcherPreference,
   findCurrentSessionId,
+  isDefaultDisplayPreferences,
+  moveStatusGroup,
+  normalizeDisplayPreferences,
   openSwitcherSessions,
   resolveWorkspaceName,
   summarizeSessions,
 } = plugin.__test as {
+  ALL_STATUS_GROUPS: readonly StatusGroup[]
+  DISPLAY_PREFS_STORAGE_KEY: string
+  createDisplayPreferences: (storage: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | undefined) => {
+    getSnapshot: () => DisplayPreferences
+    subscribe: (listener: () => void) => () => void
+    setEnabled: (group: StatusGroup, next: boolean) => boolean
+    move: (from: number, to: number) => boolean
+    reorder: (next: readonly StatusGroup[]) => boolean
+    reset: () => boolean
+    sync: () => void
+  }
   createUseSwitcherPreference: (storage: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | undefined) => {
     getSnapshot: () => boolean
     subscribe: (listener: () => void) => () => void
@@ -167,6 +197,9 @@ const {
     sync: () => void
   }
   findCurrentSessionId: (byId: Record<string, { id: string; retainedBy?: { mainView?: number } }> | undefined) => string | undefined
+  isDefaultDisplayPreferences: (prefs: DisplayPreferences) => boolean
+  moveStatusGroup: (order: readonly StatusGroup[], from: number, to: number) => readonly StatusGroup[]
+  normalizeDisplayPreferences: (raw: unknown) => DisplayPreferences
   openSwitcherSessions: (ctx: FakeContext) => boolean
   resolveWorkspaceName: (ws: { title?: string; path?: string } | undefined, defaultName: string) => string | undefined
   summarizeSessions: (
@@ -190,13 +223,15 @@ const {
     workspaces: {
       items: { workspaceId: string; title?: string; path?: string; sessionIds: string[] }[]
       archivedSessionIds: string[]
+      pinnedSessionIds?: string[]
     },
-    options: { defaultWorkspaceName: string },
+    options: { defaultWorkspaceName: string; enabled?: Readonly<Record<StatusGroup, boolean>> },
   ) => {
-    waiting: { id: string; waitingKind?: string; workspaceName?: string }[]
-    running: { id: string; runningSubagentCount: number }[]
-    completed: { id: string }[]
-    counts: { waiting: number; running: number; completed: number; total: number }
+    waiting: { id: string; waitingKind?: string; pinned: boolean; workspaceName?: string }[]
+    running: { id: string; runningSubagentCount: number; pinned: boolean }[]
+    completed: { id: string; pinned: boolean }[]
+    pinned: { id: string; pinned: boolean }[]
+    counts: { waiting: number; running: number; completed: number; pinned: number; total: number }
   }
 }
 
@@ -211,7 +246,7 @@ test('declares required services and host plugin exports clean apply', async () 
   assert.equal(host.apply(), undefined)
 })
 
-test('registers locales, shell.overlay, and dynamically exposes Mod+K setting only when switcher is active', () => {
+test('registers locales, shell.overlay, and always exposes plugins.bundle.config cleanly', () => {
   const { ctx, effects, registeredLocales, slotEntries, registerSlot } = createFakeContext()
   plugin.apply(ctx)
 
@@ -219,34 +254,35 @@ test('registers locales, shell.overlay, and dynamically exposes Mod+K setting on
   assert.equal(Object.keys(registeredLocales.get('dsh-collapsed-sidebar-status')!).length, 8)
   assert.equal(slotEntries.get('shell.overlay')?.length, 1)
   assert.equal(slotEntries.get('shell.overlay')?.[0]?.options.id, 'dsh-collapsed-sidebar-status')
-  assert.equal(slotEntries.get('plugins.bundle.config')?.length ?? 0, 0, 'config slot stays absent without Mod+K switcher')
+
+  const configs = slotEntries.get('plugins.bundle.config') ?? []
+  assert.equal(configs.length, 1, 'config slot registers immediately for item toggles & ordering')
+  assert.equal(configs[0]?.options.key, '@miorin/dsh-collapsed-sidebar-status')
 
   const removeSwitcher = registerSlot({
     name: 'shell.overlay',
     id: 'dsh-workspace-switcher',
   }, () => null)
-
-  const configs = slotEntries.get('plugins.bundle.config') ?? []
-  assert.equal(configs.length, 1, 'config slot registers dynamically when switcher activates')
-  assert.equal(configs[0]?.options.key, '@miorin/dsh-collapsed-sidebar-status')
-
+  assert.equal(slotEntries.get('plugins.bundle.config')?.length, 1)
   removeSwitcher()
-  assert.equal(slotEntries.get('plugins.bundle.config')?.length ?? 0, 0, 'config slot unregisters when switcher unloads')
 
   for (const effect of effects) effect.dispose()
   assert.equal(registeredLocales.size, 0)
   assert.equal(slotEntries.get('shell.overlay')?.length ?? 0, 0)
+  assert.equal(slotEntries.get('plugins.bundle.config')?.length ?? 0, 0)
 })
 
-test('summarizeSessions mirrors native precedence, filters subagents/archived, and sorts by recency', () => {
+test('summarizeSessions includes pinned sessions, respects precedence & toggles, and filters archived/subagents', () => {
   const catalog = {
-    ids: ['s-wait', 's-run', 's-subparent', 's-done', 's-idle', 's-archived', 's-subagent', 's-wait-older'],
+    ids: ['s-wait', 's-run', 's-subparent', 's-done', 's-pin-1', 's-pin-2', 's-idle', 's-archived', 's-subagent', 's-wait-older'],
     byId: {
       's-wait': { id: 's-wait', title: 'Approve PR', running: true, updatedAt: 2000 },
       's-wait-older': { id: 's-wait-older', title: 'Review plan', running: false, updatedAt: 1000 },
       's-run': { id: 's-run', title: 'Build app', running: true, updatedAt: 3000 },
       's-subparent': { id: 's-subparent', title: 'Delegate work', running: false, updatedAt: 2500 },
       's-done': { id: 's-done', title: 'Fixed bug', running: false, updatedAt: 1500 },
+      's-pin-1': { id: 's-pin-1', title: 'Pinned older', running: false, updatedAt: 400 },
+      's-pin-2': { id: 's-pin-2', title: 'Pinned newer', running: false, updatedAt: 4000 },
       's-idle': { id: 's-idle', title: 'Old chat', running: false, updatedAt: 5000 },
       's-archived': { id: 's-archived', title: 'Archived run', running: true, updatedAt: 9000 },
       's-subagent': { id: 's-subagent', title: 'Child task', running: true, origin: 'subagent', updatedAt: 9500 },
@@ -269,21 +305,90 @@ test('summarizeSessions mirrors native precedence, filters subagents/archived, a
       { workspaceId: 'w2', title: '', path: '/Users/dev/my-app', sessionIds: ['s-run', 's-done'] },
     ],
     archivedSessionIds: ['s-archived'],
+    pinnedSessionIds: ['s-pin-1', 's-run', 's-pin-2', 's-archived'],
   }
 
   const summary = summarizeSessions(catalog, statuses, workspaces, { defaultWorkspaceName: 'Default Workspace' })
-  assert.deepEqual(summary.counts, { waiting: 2, running: 2, completed: 1, total: 5 })
+  assert.deepEqual(summary.counts, { waiting: 2, running: 2, completed: 1, pinned: 2, total: 7 })
   assert.deepEqual(summary.waiting.map(s => s.id), ['s-wait', 's-wait-older'])
   assert.equal(summary.waiting[0]?.waitingKind, 'approval')
   assert.equal(summary.waiting[0]?.workspaceName, 'Default Workspace')
   assert.deepEqual(summary.running.map(s => s.id), ['s-run', 's-subparent'])
+  assert.equal(summary.running[0]?.pinned, true)
   assert.equal(summary.running[1]?.runningSubagentCount, 1)
   assert.deepEqual(summary.completed.map(s => s.id), ['s-done'])
+  assert.deepEqual(summary.pinned.map(s => s.id), ['s-pin-1', 's-pin-2'], 'pinned keeps pinnedSessionIds order')
+
+  const withoutRunning = summarizeSessions(catalog, statuses, workspaces, {
+    defaultWorkspaceName: 'Default Workspace',
+    enabled: { waiting: true, running: false, completed: true, pinned: true },
+  })
+  assert.equal(withoutRunning.counts.running, 0)
+  assert.deepEqual(withoutRunning.completed.map(s => s.id), ['s-run', 's-done'], 'pinned running+unread session falls back to completed when running is disabled')
+
+  const onlyWaitingAndPinned = summarizeSessions(catalog, statuses, workspaces, {
+    defaultWorkspaceName: 'Default Workspace',
+    enabled: { waiting: true, running: false, completed: false, pinned: true },
+  })
+  assert.equal(onlyWaitingAndPinned.counts.completed, 0)
+  assert.deepEqual(onlyWaitingAndPinned.pinned.map(s => s.id), ['s-pin-1', 's-run', 's-pin-2'], 'pinned session falls back to pinned when dynamic statuses are disabled')
 
   assert.equal(resolveWorkspaceName({ title: 'default-workspace', path: '/a/default-workspace' }, '默认工作区'), '默认工作区')
   assert.equal(resolveWorkspaceName({ title: 'custom', path: '/a/b' }, '默认工作区'), 'custom')
   assert.equal(resolveWorkspaceName({ title: '', path: '/a/repo-name' }, '默认工作区'), 'repo-name')
   assert.equal(findCurrentSessionId({ a: { id: 'a', retainedBy: { mainView: 0 } }, b: { id: 'b', retainedBy: { mainView: 1 } } }), 'b')
+})
+
+test('displayPreferences normalizes, toggles, reorders, resets, and handles storage failures', () => {
+  assert.deepEqual(ALL_STATUS_GROUPS, ['waiting', 'running', 'completed', 'pinned'])
+  assert.deepEqual(
+    normalizeDisplayPreferences({ order: ['pinned', 'bogus', 'waiting', 'pinned'], enabled: { completed: false } }),
+    {
+      order: ['pinned', 'waiting', 'running', 'completed'],
+      enabled: { waiting: true, running: true, completed: false, pinned: true },
+    },
+  )
+  assert.deepEqual(moveStatusGroup(['waiting', 'running', 'completed', 'pinned'], 3, 1), ['waiting', 'pinned', 'running', 'completed'])
+
+  const backing = new Map<string, string>()
+  const storage = {
+    getItem: (key: string) => backing.get(key) ?? null,
+    setItem: (key: string, value: string) => { backing.set(key, value) },
+  }
+  const store = createDisplayPreferences(storage)
+  assert.equal(isDefaultDisplayPreferences(store.getSnapshot()), true)
+
+  let notifications = 0
+  const unsub = store.subscribe(() => { notifications++ })
+
+  assert.equal(store.move(3, 1), true)
+  assert.deepEqual(store.getSnapshot().order, ['waiting', 'pinned', 'running', 'completed'])
+  assert.equal(isDefaultDisplayPreferences(store.getSnapshot()), false)
+  assert.equal(notifications, 1)
+
+  assert.equal(store.setEnabled('completed', false), true)
+  assert.equal(store.getSnapshot().enabled.completed, false)
+  assert.equal(notifications, 2)
+
+  assert.ok(backing.has(DISPLAY_PREFS_STORAGE_KEY))
+
+  assert.equal(store.reset(), true)
+  assert.equal(isDefaultDisplayPreferences(store.getSnapshot()), true)
+  assert.equal(notifications, 3)
+
+  backing.set(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify({ order: ['pinned', 'waiting'], enabled: { pinned: false } }))
+  store.sync()
+  assert.deepEqual(store.getSnapshot().order, ['pinned', 'waiting', 'running', 'completed'])
+  assert.equal(store.getSnapshot().enabled.pinned, false)
+  unsub()
+
+  const broken = createDisplayPreferences({
+    getItem: () => { throw new Error('denied') },
+    setItem: () => { throw new Error('denied') },
+  })
+  assert.equal(isDefaultDisplayPreferences(broken.getSnapshot()), true)
+  assert.equal(broken.setEnabled('pinned', false), false)
+  assert.equal(broken.getSnapshot().enabled.pinned, false)
 })
 
 test('useSwitcher preference persists safely and switcher bridge opens Mod+K dialog when present', () => {

@@ -10,9 +10,10 @@ import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-sess
 import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { DEFAULT_DISPLAY_PREFERENCES, type StatusGroup } from './display-preferences'
 
+export type { StatusGroup } from './display-preferences'
 export type WaitingKind = 'approval' | 'plan-review' | 'question'
-export type StatusGroup = 'waiting' | 'running' | 'completed'
 
 export interface SalientSession {
   readonly id: SessionId
@@ -22,6 +23,7 @@ export interface SalientSession {
   readonly group: StatusGroup
   readonly waitingKind?: WaitingKind
   readonly runningSubagentCount: number
+  readonly pinned: boolean
   readonly workspaceName?: string
 }
 
@@ -29,10 +31,13 @@ export interface StatusSummary {
   readonly waiting: readonly SalientSession[]
   readonly running: readonly SalientSession[]
   readonly completed: readonly SalientSession[]
+  readonly pinned: readonly SalientSession[]
+  readonly byGroup: Readonly<Record<StatusGroup, readonly SalientSession[]>>
   readonly counts: {
     readonly waiting: number
     readonly running: number
     readonly completed: number
+    readonly pinned: number
     readonly total: number
   }
 }
@@ -41,6 +46,7 @@ export type SessionCatalogInput = Pick<SessionListState, 'ids' | 'byId'>
   & Partial<Pick<SessionListState, 'projectionsBySession'>>
 
 export type WorkspaceCatalogInput = Pick<WorkspaceSnapshot, 'items' | 'archivedSessionIds'>
+  & Partial<Pick<WorkspaceSnapshot, 'pinnedSessionIds'>>
 
 const DEFAULT_WORKSPACE_TITLE = 'default-workspace'
 
@@ -117,22 +123,40 @@ export function summarizeSessions(
   catalog: SessionCatalogInput | undefined,
   statuses: SessionStatusSnapshot | undefined,
   workspaces: WorkspaceCatalogInput | undefined,
-  options: { readonly defaultWorkspaceName: string },
+  options: {
+    readonly defaultWorkspaceName: string
+    readonly enabled?: Readonly<Record<StatusGroup, boolean>>
+  },
 ): StatusSummary {
   const waiting: SalientSession[] = []
   const running: SalientSession[] = []
   const completed: SalientSession[] = []
+  const pinned: SalientSession[] = []
+  const enabled = options.enabled ?? DEFAULT_DISPLAY_PREFERENCES.enabled
 
   if (catalog === undefined || catalog.byId === undefined) {
+    const byGroup: Readonly<Record<StatusGroup, readonly SalientSession[]>> = {
+      waiting,
+      running,
+      completed,
+      pinned,
+    }
     return {
       waiting,
       running,
       completed,
-      counts: { waiting: 0, running: 0, completed: 0, total: 0 },
+      pinned,
+      byGroup,
+      counts: { waiting: 0, running: 0, completed: 0, pinned: 0, total: 0 },
     }
   }
 
   const archived = new Set(workspaces?.archivedSessionIds ?? [])
+  const pinnedOrder = new Map<string, number>()
+  for (const [index, id] of (workspaces?.pinnedSessionIds ?? []).entries()) {
+    if (!pinnedOrder.has(id)) pinnedOrder.set(id, index)
+  }
+
   const workspaceBySession = new Map<string, string>()
   for (const item of workspaces?.items ?? []) {
     const name = resolveWorkspaceName(item, options.defaultWorkspaceName)
@@ -161,16 +185,19 @@ export function summarizeSessions(
     const runningSubagentCount = countRunningSubagents(session.id, catalog, statusMap)
     const isRunning = (live?.running ?? session.running) === true || runningSubagentCount > 0
     const isDone = live?.completionUnread === true
+    const isPinned = pinnedOrder.has(session.id)
 
     let group: StatusGroup | undefined
     let waitingKind: WaitingKind | undefined
-    if (isWaitingKind(pendingKind)) {
+    if (enabled.waiting && isWaitingKind(pendingKind)) {
       group = 'waiting'
       waitingKind = pendingKind
-    } else if (isRunning) {
+    } else if (enabled.running && isRunning) {
       group = 'running'
-    } else if (isDone) {
+    } else if (enabled.completed && isDone) {
       group = 'completed'
+    } else if (enabled.pinned && isPinned) {
+      group = 'pinned'
     }
     if (group === undefined) continue
 
@@ -182,27 +209,45 @@ export function summarizeSessions(
       group,
       ...(waitingKind !== undefined ? { waitingKind } : {}),
       runningSubagentCount,
+      pinned: isPinned,
       ...(workspaceBySession.has(session.id) ? { workspaceName: workspaceBySession.get(session.id) } : {}),
     }
 
     if (group === 'waiting') waiting.push(item)
     else if (group === 'running') running.push(item)
-    else completed.push(item)
+    else if (group === 'completed') completed.push(item)
+    else pinned.push(item)
   }
 
   waiting.sort(compareSalient)
   running.sort(compareSalient)
   completed.sort(compareSalient)
+  pinned.sort((left, right) => {
+    const leftPin = pinnedOrder.get(left.id) ?? Number.MAX_SAFE_INTEGER
+    const rightPin = pinnedOrder.get(right.id) ?? Number.MAX_SAFE_INTEGER
+    if (leftPin !== rightPin) return leftPin - rightPin
+    return compareSalient(left, right)
+  })
+
+  const byGroup: Readonly<Record<StatusGroup, readonly SalientSession[]>> = {
+    waiting,
+    running,
+    completed,
+    pinned,
+  }
 
   return {
     waiting,
     running,
     completed,
+    pinned,
+    byGroup,
     counts: {
       waiting: waiting.length,
       running: running.length,
       completed: completed.length,
-      total: waiting.length + running.length + completed.length,
+      pinned: pinned.length,
+      total: waiting.length + running.length + completed.length + pinned.length,
     },
   }
 }

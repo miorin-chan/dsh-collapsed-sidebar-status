@@ -1,4 +1,4 @@
-import { MenuSurface, StateDot, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconPinFillRegular, MenuSurface, StateDot, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -16,6 +16,8 @@ interface StatusPopoverProps {
   readonly anchorEl: HTMLElement
   readonly mode: AnchorLayoutMode
   readonly summary: StatusSummary
+  readonly order: readonly StatusGroup[]
+  readonly enabled: Readonly<Record<StatusGroup, boolean>>
   readonly currentSessionId: SessionId | undefined
   readonly t: TranslateFn
   readonly workspaceT: WorkspaceTranslateFn
@@ -23,7 +25,7 @@ interface StatusPopoverProps {
   readonly onClose: () => void
 }
 
-const DOT_STATE_BY_GROUP: Readonly<Record<StatusGroup, StateDotState>> = {
+const DOT_STATE_BY_GROUP: Readonly<Partial<Record<StatusGroup, StateDotState>>> = {
   waiting: 'warning',
   running: 'ongoing',
   completed: 'done',
@@ -95,6 +97,8 @@ export function StatusPopover({
   anchorEl,
   mode,
   summary,
+  order,
+  enabled,
   currentSessionId,
   t,
   workspaceT,
@@ -187,12 +191,9 @@ export function StatusPopover({
     }
   }
 
-  const candidateGroups: readonly { readonly id: StatusGroup; readonly items: readonly SalientSession[] }[] = [
-    { id: 'waiting', items: summary.waiting },
-    { id: 'running', items: summary.running },
-    { id: 'completed', items: summary.completed },
-  ]
-  const groups = candidateGroups.filter(group => group.items.length > 0)
+  const groups: readonly { readonly id: StatusGroup; readonly items: readonly SalientSession[] }[] = order
+    .filter(id => enabled[id] && summary.byGroup[id].length > 0)
+    .map(id => ({ id, items: summary.byGroup[id] }))
 
   const Surface = MenuSurface ?? 'div'
 
@@ -216,48 +217,60 @@ export function StatusPopover({
         <div className="dsh-css-popover-empty" role="status">{t('popover.empty')}</div>
       ) : (
         <div className="dsh-css-popover-scroll">
-          {groups.map(group => (
-            <section key={group.id} className="dsh-css-group" aria-label={t(`group.${group.id}`)}>
-              <div className="dsh-css-group-heading">
-                <span>{t(`group.${group.id}`)}</span>
-                <span className="dsh-css-group-count">{group.items.length}</span>
-              </div>
-              {group.items.map(session => {
-                const title = sessionDisplayTitle(session, workspaceT)
-                const meta = rowMetaLabel(session, now, t, workspaceT)
-                const current = session.id === currentSessionId
-                return (
-                  <button
-                    key={session.id}
-                    type="button"
-                    data-dsh-css-row=""
-                    data-current={current || undefined}
-                    className="dsh-css-row"
-                    title={session.workspaceName ? `${title} · ${session.workspaceName}` : title}
-                    onClick={() => {
-                      onOpenSession(session.id)
-                      onClose()
-                    }}
-                  >
-                    <span className="dsh-css-row-dot" aria-hidden="true">
-                      <StateDot state={DOT_STATE_BY_GROUP[group.id]} size={12} />
-                    </span>
-                    <span className="dsh-css-row-body">
-                      <span className="dsh-css-row-title">{title}</span>
-                      {session.workspaceName !== undefined && (
-                        <span className="dsh-css-row-workspace">{session.workspaceName}</span>
-                      )}
-                    </span>
-                    {meta !== '' && (
-                      <span className="dsh-css-row-meta" data-state={group.id === 'waiting' ? 'warning' : undefined}>
-                        {meta}
+          {groups.map(group => {
+            const dotState = DOT_STATE_BY_GROUP[group.id]
+            return (
+              <section key={group.id} className="dsh-css-group" aria-label={t(`group.${group.id}`)}>
+                <div className="dsh-css-group-heading">
+                  <span>{t(`group.${group.id}`)}</span>
+                  <span className="dsh-css-group-count">{group.items.length}</span>
+                </div>
+                {group.items.map(session => {
+                  const title = sessionDisplayTitle(session, workspaceT)
+                  const meta = rowMetaLabel(session, now, t, workspaceT)
+                  const current = session.id === currentSessionId
+                  return (
+                    <button
+                      key={session.id}
+                      type="button"
+                      data-dsh-css-row=""
+                      data-current={current || undefined}
+                      className="dsh-css-row"
+                      title={session.workspaceName ? `${title} · ${session.workspaceName}` : title}
+                      onClick={() => {
+                        onOpenSession(session.id)
+                        onClose()
+                      }}
+                    >
+                      <span className="dsh-css-row-dot" aria-hidden="true">
+                        {dotState !== undefined ? (
+                          <StateDot state={dotState} size={12} />
+                        ) : (
+                          <span className="dsh-css-pin-glyph">
+                            <IconPinFillRegular size={12} />
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </button>
-                )
-              })}
-            </section>
-          ))}
+                      <span className="dsh-css-row-body">
+                        <span className="dsh-css-row-title">{title}</span>
+                        {session.workspaceName !== undefined && (
+                          <span className="dsh-css-row-workspace">{session.workspaceName}</span>
+                        )}
+                      </span>
+                      {meta !== '' && (
+                        <span className="dsh-css-row-meta" data-state={group.id === 'waiting' ? 'warning' : undefined}>
+                          {meta}
+                        </span>
+                      )}
+                      {group.id !== 'pinned' && session.pinned && (
+                        <IconPinFillRegular size={11} className="dsh-css-row-pin" />
+                      )}
+                    </button>
+                  )
+                })}
+              </section>
+            )
+          })}
         </div>
       )}
     </Surface>

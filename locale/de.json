@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Status bei eingeklappter Seitenleiste",
-    "description": "Zeigt bei eingeklappter Seitenleiste neben dem Einblende-Button die Anzahl laufender, wartender und abgeschlossener Sitzungen mit Schnellauswahl-Popover.",
+    "description": "Zeigt bei eingeklappter Seitenleiste neben dem Einblende-Button die Anzahl laufender, wartender, abgeschlossener und angehefteter Sitzungen samt Sortierung.",
     "detail": "docs/DETAIL.de.md"
   }
 }

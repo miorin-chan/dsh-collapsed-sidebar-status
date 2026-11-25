@@ -1,7 +1,8 @@
 Bei eingeklappter Seitenleiste erscheinen neben dem Einblende-Button die Zähler für wartende,
-laufende und abgeschlossene Sitzungen.
-Ein Klick öffnet ein kompaktes Popover zum direkten Öffnen dieser Sitzungen.
+laufende, abgeschlossene und angeheftete Sitzungen.
+Ein Klick öffnet ein kompaktes Popover zum direkten Öffnen.
 
-Wenn **Workspace Switcher** (Mod+K) aktiviert ist, lässt sich unten auf diesen Dialog umschalten.
+Unten lassen sich alle Kategorien ein-/ausblenden und sortieren;
+mit aktivem **Workspace Switcher** (Mod+K) kann zudem auf diesen Dialog umgeschaltet werden.
 
 [Nutzungshinweise ansehen](https://github.com/miorin-chan/dsh-collapsed-sidebar-status/blob/main/docs/README.md)

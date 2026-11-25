@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Status na barra lateral recolhida",
-    "description": "Exibe ao lado do botão de expandir a contagem de sessões em execução, aguardando e concluídas quando a barra lateral está recolhida, com acesso rápido.",
+    "description": "Exibe ao lado do botão de expandir a contagem de sessões em execução, aguardando, concluídas e fixadas, com ordem personalizável.",
     "detail": "docs/DETAIL.pt.md"
   }
 }

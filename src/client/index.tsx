@@ -4,15 +4,16 @@
  * Mounts in `shell.overlay` (`id: 'dsh-collapsed-sidebar-status'`) and portals a
  * compact native-count badge beside the collapsed sidebar's expand controls across
  * macOS Desktop, narrow drawers, Windows Desktop captions, and the 56 px Web rail.
- * When `@miorin/dsh-workspace-switcher` (Mod+K) is also active, registers a
- * `plugins.bundle.config` toggle so clicking the badge can open that switcher dialog.
+ * Supports toggling and reordering waiting, running, completed, and pinned session
+ * categories in plugin settings, and optional Mod+K switcher integration when
+ * `@miorin/dsh-workspace-switcher` is active.
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
-import { StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconPinFillRegular, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -24,11 +25,20 @@ import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useCollapsedAnchor } from './anchor'
+import {
+  ALL_STATUS_GROUPS,
+  createDisplayPreferences,
+  DISPLAY_PREFS_STORAGE_KEY,
+  isDefaultDisplayPreferences,
+  moveStatusGroup,
+  normalizeDisplayPreferences,
+  type DisplayPreferences,
+  type StatusGroup,
+} from './display-preferences'
 import { LABELS, NS } from './labels'
 import { StatusPopover } from './popover'
-import { SwitcherSetting } from './settings'
+import { StatusSettings } from './settings'
 import { findCurrentSessionId, resolveWorkspaceName, summarizeSessions, toMillis } from './status-model'
-import type { StatusGroup } from './status-model'
 import { PLUGIN_CSS } from './styles'
 import { createSwitcherAvailability, findSwitcherEntry, openSwitcherSessions, SWITCHER_OVERLAY_ID } from './switcher-bridge'
 import { createUseSwitcherPreference, USE_SWITCHER_STORAGE_KEY } from './use-switcher'
@@ -42,6 +52,7 @@ interface OverlayInjected {
   readonly openSwitcher: () => boolean
   readonly workspaceT: PropsLocale<'workspace'>['t']
   readonly hooks: {
+    readonly displayPreferences: HostObservable<DisplayPreferences>
     readonly switcherAvailable: HostObservable<boolean>
     readonly useSwitcher: HostObservable<boolean>
   }
@@ -49,11 +60,11 @@ interface OverlayInjected {
 
 type OverlayProps = PropsRuntime<'shell.overlay'> & PropsLocale<typeof NS> & InjectFace<OverlayInjected>
 
-const PILL_GROUP_ORDER: readonly { readonly group: StatusGroup; readonly dot: StateDotState; readonly dotSize: number }[] = [
-  { group: 'waiting', dot: 'warning', dotSize: 10 },
-  { group: 'running', dot: 'ongoing', dotSize: 11 },
-  { group: 'completed', dot: 'done', dotSize: 10 },
-]
+const DOT_STATE_BY_GROUP: Readonly<Partial<Record<StatusGroup, { readonly dot: StateDotState; readonly dotSize: number }>>> = {
+  waiting: { dot: 'warning', dotSize: 10 },
+  running: { dot: 'ongoing', dotSize: 11 },
+  completed: { dot: 'done', dotSize: 10 },
+}
 
 function readableStorage(): Storage | undefined {
   try {
@@ -67,6 +78,7 @@ function CollapsedStatusOverlay({
   useSessions,
   useSessionStatus,
   useWorkspaces,
+  useDisplayPreferences,
   useSwitcherAvailable,
   useUseSwitcher,
   openSession,
@@ -81,8 +93,9 @@ function CollapsedStatusOverlay({
   const sessions = useSessions((state: SessionListState) => state)
   const statuses = useSessionStatus((state: SessionStatusSnapshot) => state)
   const workspaces = useWorkspaces((state: WorkspaceSnapshot) => state)
-  const switcherAvailable = useSwitcherAvailable((value: boolean) => value)
-  const useSwitcherPref = useUseSwitcher((value: boolean) => value)
+  const display: DisplayPreferences = useDisplayPreferences((value: DisplayPreferences) => value)
+  const switcherAvailable: boolean = useSwitcherAvailable((value: boolean) => value)
+  const useSwitcherPref: boolean = useUseSwitcher((value: boolean) => value)
 
   const defaultWorkspaceName = useMemo(() => {
     const translated = workspaceT('workspace.defaultName')
@@ -90,12 +103,16 @@ function CollapsedStatusOverlay({
   }, [workspaceT])
 
   const summary = useMemo(
-    () => summarizeSessions(sessions, statuses, workspaces, { defaultWorkspaceName }),
-    [sessions, statuses, workspaces, defaultWorkspaceName],
+    () => summarizeSessions(sessions, statuses, workspaces, {
+      defaultWorkspaceName,
+      enabled: display.enabled,
+    }),
+    [sessions, statuses, workspaces, defaultWorkspaceName, display.enabled],
   )
 
   const currentSessionId = useMemo(() => findCurrentSessionId(sessions?.byId), [sessions])
-  const active = summary.counts.total > 0
+  const chips = display.order.filter(group => display.enabled[group] && summary.counts[group] > 0)
+  const active = chips.length > 0
   const anchor = useCollapsedAnchor(overlayRef, active)
   const usingSwitcher = switcherAvailable && useSwitcherPref
 
@@ -105,9 +122,8 @@ function CollapsedStatusOverlay({
     }
   }, [active, anchor, usingSwitcher])
 
-  const chips = PILL_GROUP_ORDER.filter(({ group }) => summary.counts[group] > 0)
   const partsText = chips
-    .map(({ group }) => t(`count.${group}`, { n: summary.counts[group] }))
+    .map(group => t(`count.${group}`, { n: summary.counts[group] }))
     .join(' · ')
   const ariaLabel = partsText !== '' ? t('pill.label', { parts: partsText }) : ''
   const tooltipLabel = partsText !== ''
@@ -147,12 +163,21 @@ function CollapsedStatusOverlay({
               aria-haspopup="dialog"
               onClick={handlePillClick}
             >
-              {chips.map(({ group, dot, dotSize }) => (
-                <span key={group} className="dsh-css-chip" data-status-group={group}>
-                  <StateDot state={dot} size={dotSize} />
-                  <span className="dsh-css-count">{summary.counts[group]}</span>
-                </span>
-              ))}
+              {chips.map(group => {
+                const dotSpec = DOT_STATE_BY_GROUP[group]
+                return (
+                  <span key={group} className="dsh-css-chip" data-status-group={group}>
+                    {dotSpec !== undefined ? (
+                      <StateDot state={dotSpec.dot} size={dotSpec.dotSize} />
+                    ) : (
+                      <span className="dsh-css-pin-glyph">
+                        <IconPinFillRegular size={11} />
+                      </span>
+                    )}
+                    <span className="dsh-css-count">{summary.counts[group]}</span>
+                  </span>
+                )
+              })}
             </button>
           </Tooltip>
           {open && pillRef.current !== null && (
@@ -160,6 +185,8 @@ function CollapsedStatusOverlay({
               anchorEl={pillRef.current}
               mode={anchor.mode}
               summary={summary}
+              order={display.order}
+              enabled={display.enabled}
               currentSessionId={currentSessionId}
               t={t}
               workspaceT={workspaceT}
@@ -178,7 +205,8 @@ export const inject = ['slots', 'locale', 'uiWorkspace']
 
 export function apply(ctx: Context): void {
   const storage = readableStorage()
-  const preference = createUseSwitcherPreference(storage)
+  const displayPreferences = createDisplayPreferences(storage)
+  const useSwitcherPreference = createUseSwitcherPreference(storage)
   const switcherAvailable = createSwitcherAvailability(ctx)
   const workspaceT = ctx.locale.bind('workspace')
 
@@ -186,7 +214,8 @@ export function apply(ctx: Context): void {
 
   ctx.effect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === USE_SWITCHER_STORAGE_KEY || event.key === null) preference.sync()
+      if (event.key === USE_SWITCHER_STORAGE_KEY || event.key === null) useSwitcherPreference.sync()
+      if (event.key === DISPLAY_PREFS_STORAGE_KEY || event.key === null) displayPreferences.sync()
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('storage', onStorage)
@@ -195,35 +224,17 @@ export function apply(ctx: Context): void {
     return () => {}
   }, `${NS}: storage sync`)
 
-  // Dynamically expose the Mod+K setting only while `dsh-workspace-switcher` is enabled.
-  ctx.effect(() => ctx.slots.inject(CONFIG_SLOT, () => {
-    let disposeConfig: (() => void) | undefined
-
-    const reconcileConfig = () => {
-      const available = switcherAvailable.getSnapshot()
-      if (available && disposeConfig === undefined) {
-        disposeConfig = ctx.slots.register({
-          name: CONFIG_SLOT,
-          key: PACKAGE_NAME,
-          locale: NS,
-        }, (props: PropsRuntime<typeof CONFIG_SLOT> & PropsLocale<typeof NS>) =>
-          createElement(SwitcherSetting, { ...props, preference }))
-      } else if (!available && disposeConfig !== undefined) {
-        const teardown = disposeConfig
-        disposeConfig = undefined
-        teardown()
-      }
-    }
-
-    const unsubscribe = switcherAvailable.subscribe(reconcileConfig)
-    reconcileConfig()
-
-    return () => {
-      unsubscribe()
-      disposeConfig?.()
-      disposeConfig = undefined
-    }
-  }), `${NS}: switcher setting`)
+  ctx.effect(() => ctx.slots.inject(CONFIG_SLOT, () => ctx.slots.register({
+    name: CONFIG_SLOT,
+    key: PACKAGE_NAME,
+    locale: NS,
+  }, (props: PropsRuntime<typeof CONFIG_SLOT> & PropsLocale<typeof NS>) =>
+    createElement(StatusSettings, {
+      ...props,
+      displayPreferences,
+      useSwitcherPreference,
+      switcherAvailable,
+    }))), `${NS}: settings`)
 
   ctx.effect(() => ctx.slots.inject(OVERLAY_SLOT, () => ctx.slots.register({
     name: OVERLAY_SLOT,
@@ -234,22 +245,29 @@ export function apply(ctx: Context): void {
       openSwitcher: () => openSwitcherSessions(ctx as Parameters<typeof openSwitcherSessions>[0]),
       workspaceT,
       hooks: {
+        displayPreferences,
         switcherAvailable,
-        useSwitcher: preference,
+        useSwitcher: useSwitcherPreference,
       },
     }),
   }, CollapsedStatusOverlay)), `${NS}: overlay`)
 }
 
 export const __test = {
+  ALL_STATUS_GROUPS,
+  DISPLAY_PREFS_STORAGE_KEY,
   NS,
   PACKAGE_NAME,
   SWITCHER_OVERLAY_ID,
   USE_SWITCHER_STORAGE_KEY,
+  createDisplayPreferences,
   createSwitcherAvailability,
   createUseSwitcherPreference,
   findCurrentSessionId,
   findSwitcherEntry,
+  isDefaultDisplayPreferences,
+  moveStatusGroup,
+  normalizeDisplayPreferences,
   openSwitcherSessions,
   resolveWorkspaceName,
   summarizeSessions,

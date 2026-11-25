@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "État de la barre latérale repliée",
-    "description": "Affiche à côté du bouton d'ouverture le nombre de sessions actives, en attente et terminées lorsque la barre latérale est repliée, avec un menu rapide.",
+    "description": "Affiche à côté du bouton d'ouverture les compteurs des sessions en cours, en attente, terminées et épinglées, avec ordre personnalisable.",
     "detail": "docs/DETAIL.fr.md"
   }
 }
