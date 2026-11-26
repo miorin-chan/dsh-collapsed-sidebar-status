@@ -24,7 +24,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useCollapsedAnchor } from './anchor'
+import { isRelevantFrameMutation, useCollapsedAnchor } from './anchor'
 import {
   ALL_STATUS_GROUPS,
   createDisplayPreferences,
@@ -290,6 +290,7 @@ export const __test = {
   findCurrentSessionId,
   findSwitcherEntry,
   isDefaultDisplayPreferences,
+  isRelevantFrameMutation,
   moveStatusGroup,
   normalizeDisplayPreferences,
   openSwitcherSessions,
@@ -298,4 +299,5 @@ export const __test = {
   StatusPopover,
   summarizeSessions,
   toMillis,
+  useCollapsedAnchor,
 }

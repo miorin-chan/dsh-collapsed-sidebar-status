@@ -47,6 +47,73 @@ function measureWindowsLeft(frame: HTMLElement): number {
   return Math.max(84, Math.ceil(rightmost - frameRect.left + 8))
 }
 
+export interface MutationRecordLike {
+  readonly type: 'attributes' | 'childList' | 'characterData'
+  readonly target: unknown
+  readonly addedNodes?: ArrayLike<unknown>
+  readonly removedNodes?: ArrayLike<unknown>
+}
+
+const CHROME_ATTRS = [
+  'data-shell-leading',
+  'data-sidebar-scrollport',
+  'data-sidebar-toggle',
+  'data-sidebar-list-area',
+  'data-sidebar-workspace-header',
+] as const
+
+const CHROME_SELECTOR = CHROME_ATTRS.map(attr => `[${attr}]`).join(', ')
+
+function isElementLike(node: unknown): node is {
+  hasAttribute(name: string): boolean
+  closest?(selector: string): unknown
+  querySelector?(selector: string): unknown
+} {
+  return typeof node === 'object' && node !== null && typeof (node as { hasAttribute?: unknown }).hasAttribute === 'function'
+}
+
+function touchesSidebarChrome(node: unknown, currentSeat: unknown, currentMount: unknown): boolean {
+  if (!isElementLike(node)) return false
+  if (node === currentSeat || node === currentMount) return true
+  for (const attr of CHROME_ATTRS) {
+    if (node.hasAttribute(attr)) return true
+  }
+  if (typeof node.closest === 'function' && node.closest('[data-conversation-session], [data-slot^="conversation."]') !== null) {
+    return false
+  }
+  return typeof node.querySelector === 'function' && node.querySelector(CHROME_SELECTOR) !== null
+}
+
+/**
+ * Filter full-frame MutationObserver records so streaming chat updates do not
+ * force synchronous layout reads while collapsed sidebar chrome changes still
+ * trigger anchor resolution.
+ */
+export function isRelevantFrameMutation(
+  record: MutationRecordLike,
+  frame: unknown,
+  currentSeat: unknown,
+  currentMount: unknown,
+): boolean {
+  if (record.target === frame) return true
+  if (record.type === 'attributes') {
+    if (record.target === currentSeat) return true
+    if (!isElementLike(record.target)) return false
+    return record.target.hasAttribute('data-shell-leading') || record.target.hasAttribute('data-sidebar-collapsed')
+  }
+  if (record.type === 'childList') {
+    if (touchesSidebarChrome(record.target, currentSeat, currentMount)) return true
+    const lists = [record.addedNodes, record.removedNodes]
+    for (const list of lists) {
+      if (list === undefined) continue
+      for (let i = 0; i < list.length; i += 1) {
+        if (touchesSidebarChrome(list[i], currentSeat, currentMount)) return true
+      }
+    }
+  }
+  return false
+}
+
 export function useCollapsedAnchor(
   overlayRef: RefObject<HTMLElement | null>,
   active: boolean,
@@ -68,17 +135,20 @@ export function useCollapsedAnchor(
     let currentSeat: HTMLElement | null = null
     let seatObserver: ResizeObserver | undefined
     let windowsObserver: ResizeObserver | undefined
-    let clearedLeadingInline = false
-    let clearedWindowsInline = false
+    let savedLeadingClearance: string | undefined
+    let savedWindowsMenuStart: string | undefined
+    let rafId: number | undefined
 
     const clearClearance = () => {
-      if (clearedLeadingInline) {
-        frame.style.removeProperty('--dsh-frame-leading-clearance')
-        clearedLeadingInline = false
+      if (savedLeadingClearance !== undefined) {
+        if (savedLeadingClearance !== '') frame.style.setProperty('--dsh-frame-leading-clearance', savedLeadingClearance)
+        else frame.style.removeProperty('--dsh-frame-leading-clearance')
+        savedLeadingClearance = undefined
       }
-      if (clearedWindowsInline) {
-        rootEl.style.removeProperty('--dsh-windows-menu-start')
-        clearedWindowsInline = false
+      if (savedWindowsMenuStart !== undefined) {
+        if (savedWindowsMenuStart !== '') rootEl.style.setProperty('--dsh-windows-menu-start', savedWindowsMenuStart)
+        else rootEl.style.removeProperty('--dsh-windows-menu-start')
+        savedWindowsMenuStart = undefined
       }
     }
 
@@ -101,8 +171,10 @@ export function useCollapsedAnchor(
       if (seatRect.width <= 0) return
       const clearance = Math.ceil(seatRect.right - frameRect.left + 8)
       if (clearance > 0) {
+        if (savedLeadingClearance === undefined) {
+          savedLeadingClearance = frame.style.getPropertyValue('--dsh-frame-leading-clearance')
+        }
         frame.style.setProperty('--dsh-frame-leading-clearance', `${clearance}px`)
-        clearedLeadingInline = true
       }
     }
 
@@ -112,8 +184,10 @@ export function useCollapsedAnchor(
       currentMount.style.left = `${left}px`
       const rect = currentMount.getBoundingClientRect()
       if (rect.width > 0) {
+        if (savedWindowsMenuStart === undefined) {
+          savedWindowsMenuStart = rootEl.style.getPropertyValue('--dsh-windows-menu-start')
+        }
         rootEl.style.setProperty('--dsh-windows-menu-start', `${Math.ceil(rect.right + 8)}px`)
-        clearedWindowsInline = true
       }
     }
 
@@ -128,7 +202,6 @@ export function useCollapsedAnchor(
       const leadingSeat = frame.querySelector<HTMLElement>(':scope > [data-shell-leading]')
       if (leadingSeat !== null && !leadingSeat.hasAttribute('inert')) {
         if (currentMode === 'header-seat' && currentMount !== null && currentMount.parentElement === leadingSeat) {
-          syncLeadingClearance()
           return
         }
         cleanupMount()
@@ -150,7 +223,6 @@ export function useCollapsedAnchor(
 
       if (rootEl.hasAttribute('data-windows-titlebar')) {
         if (currentMode === 'windows-caption' && currentMount !== null && currentMount.parentElement === frame) {
-          syncWindowsMenuStart()
           return
         }
         cleanupMount()
@@ -201,10 +273,27 @@ export function useCollapsedAnchor(
       setAnchor({ mode: 'rail', target: mount })
     }
 
+    const scheduleResolve = () => {
+      if (rafId !== undefined) return
+      const schedule = doc.defaultView?.requestAnimationFrame
+      if (typeof schedule === 'function') {
+        rafId = schedule(() => {
+          rafId = undefined
+          resolve()
+        })
+      } else {
+        resolve()
+      }
+    }
+
     resolve()
 
     const frameObserver = typeof MutationObserver === 'function'
-      ? new MutationObserver(resolve)
+      ? new MutationObserver(records => {
+        if (records.some(record => isRelevantFrameMutation(record, frame, currentSeat, currentMount))) {
+          scheduleResolve()
+        }
+      })
       : undefined
     frameObserver?.observe(frame, {
       attributes: true,
@@ -214,7 +303,7 @@ export function useCollapsedAnchor(
     })
 
     const rootObserver = typeof MutationObserver === 'function'
-      ? new MutationObserver(resolve)
+      ? new MutationObserver(scheduleResolve)
       : undefined
     rootObserver?.observe(rootEl, {
       attributes: true,
@@ -228,6 +317,10 @@ export function useCollapsedAnchor(
     doc.defaultView?.addEventListener('resize', onResize)
 
     return () => {
+      if (rafId !== undefined) {
+        doc.defaultView?.cancelAnimationFrame?.(rafId)
+        rafId = undefined
+      }
       doc.defaultView?.removeEventListener('resize', onResize)
       frameObserver?.disconnect()
       rootObserver?.disconnect()

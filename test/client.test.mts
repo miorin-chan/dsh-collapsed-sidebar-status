@@ -772,3 +772,105 @@ test('status popover keeps watched sessions first and native unpin actions uncha
     for (const effect of effects) effect.dispose()
   }
 })
+
+test('anchor mutation filter ignores streaming chat updates and restores host css vars on cleanup', () => {
+  const { isRelevantFrameMutation, useCollapsedAnchor } = plugin.__test as {
+    isRelevantFrameMutation: (
+      record: { type: 'attributes' | 'childList' | 'characterData'; target: unknown; addedNodes?: unknown[]; removedNodes?: unknown[] },
+      frame: unknown,
+      currentSeat: unknown,
+      currentMount: unknown,
+    ) => boolean
+    useCollapsedAnchor: (overlayRef: { current: unknown }, active: boolean) => unknown
+  }
+
+  const fakeEl = (attrs: Record<string, string> = {}, opts: { inConversation?: boolean; hasChromeDescendant?: boolean } = {}) => ({
+    hasAttribute: (name: string) => name in attrs,
+    closest: (selector: string) => (opts.inConversation && selector.includes('conversation') ? {} : null),
+    querySelector: () => (opts.hasChromeDescendant ? {} : null),
+  })
+  const frameObj = fakeEl({ 'data-sidebar-collapsed': 'true' })
+  const seatObj = fakeEl({ 'data-shell-leading': '' })
+  const mountObj = fakeEl()
+  const chatBubble = fakeEl({}, { inConversation: true })
+
+  assert.equal(isRelevantFrameMutation({ type: 'childList', target: chatBubble, addedNodes: [fakeEl({}, { inConversation: true })] }, frameObj, seatObj, mountObj), false)
+  assert.equal(isRelevantFrameMutation({ type: 'attributes', target: chatBubble }, frameObj, seatObj, mountObj), false)
+  assert.equal(isRelevantFrameMutation({ type: 'attributes', target: frameObj }, frameObj, seatObj, mountObj), true)
+  assert.equal(isRelevantFrameMutation({ type: 'attributes', target: seatObj }, frameObj, seatObj, mountObj), true)
+  assert.equal(isRelevantFrameMutation({ type: 'childList', target: fakeEl(), addedNodes: [fakeEl({ 'data-sidebar-scrollport': '' })] }, frameObj, seatObj, mountObj), true)
+
+  const g = globalThis as unknown as { MutationObserver?: unknown; ResizeObserver?: unknown }
+  const prevMut = g.MutationObserver
+  const prevResize = g.ResizeObserver
+  const observers: Array<{ cb: (records: unknown[]) => void; disconnected: boolean }> = []
+  g.MutationObserver = class {
+    cb: (records: unknown[]) => void
+    disconnected = false
+    constructor(cb: (records: unknown[]) => void) {
+      this.cb = cb
+      observers.push(this)
+    }
+    observe() {}
+    disconnect() { this.disconnected = true }
+  }
+  g.ResizeObserver = undefined
+
+  const frameProps = new Map<string, string>([['--dsh-frame-leading-clearance', '48px']])
+  const frameEl = {
+    ownerDocument: null as unknown,
+    style: {
+      getPropertyValue: (k: string) => frameProps.get(k) ?? '',
+      setProperty: (k: string, v: string) => { frameProps.set(k, v) },
+      removeProperty: (k: string) => { frameProps.delete(k) },
+    },
+    hasAttribute: (k: string) => k === 'data-sidebar-collapsed',
+    getBoundingClientRect: () => ({ left: 0, right: 800, top: 0, bottom: 600, width: 800, height: 600 }),
+    querySelector: (sel: string) => (sel === ':scope > [data-shell-leading]' ? leadingSeatEl : null),
+  }
+  const leadingSeatEl = {
+    isConnected: true,
+    hasAttribute: (k: string) => k === 'data-shell-leading',
+    getBoundingClientRect: () => ({ left: 10, right: 120, top: 0, bottom: 32, width: 110, height: 32 }),
+    appendChild: () => {},
+  }
+  const docObj = {
+    documentElement: {
+      style: { getPropertyValue: () => '', setProperty: () => {}, removeProperty: () => {} },
+      hasAttribute: () => false,
+    },
+    defaultView: {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      requestAnimationFrame: (fn: () => void) => { fn(); return 1 },
+      cancelAnimationFrame: () => {},
+    },
+    createElement: () => ({ setAttribute: () => {}, remove: () => {} }),
+  }
+  frameEl.ownerDocument = docObj
+
+  let layoutCleanup: (() => void) | undefined
+  const hookReact = {
+    ...react,
+    useState: (initial: unknown) => [initial, () => {}],
+    useLayoutEffect: (effect: () => (() => void) | undefined) => { layoutCleanup = effect() },
+  }
+  const hookPlugin = registration!.factory((id: string) => {
+    if (id === 'react') return hookReact
+    if (id === 'react/jsx-runtime') return jsxRuntime
+    if (id === 'react-dom') return reactDom
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
+    throw new Error(`Unexpected module request: ${id}`)
+  })
+  const { useCollapsedAnchor: runAnchor } = hookPlugin.__test as { useCollapsedAnchor: typeof useCollapsedAnchor }
+  try {
+    runAnchor({ current: { closest: () => ({ parentElement: frameEl }) } }, true)
+    assert.equal(frameProps.get('--dsh-frame-leading-clearance'), '128px')
+    layoutCleanup?.()
+    assert.equal(frameProps.get('--dsh-frame-leading-clearance'), '48px')
+    assert.ok(observers.every(o => o.disconnected))
+  } finally {
+    g.MutationObserver = prevMut
+    g.ResizeObserver = prevResize
+  }
+})
