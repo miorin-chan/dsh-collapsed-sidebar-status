@@ -571,9 +571,9 @@ test('status pill shows the real watched count first and switches glyphs without
   stubPlugin.apply(ctx)
   const overlay = slotEntries.get('shell.overlay')![0]!.component as (props: object) => unknown
   const selector = (value: unknown) => (select: (x: unknown) => unknown) => select(value)
-  const render = (ids: string[] | undefined, watchMode = false) => overlay({
+  const render = (ids: string[] | undefined, watchMode = false, pinnedSessionIds = ['a']) => overlay({
     useSessions: selector({ ids: ['a', 'b'], byId: { a: { id: 'a' }, b: { id: 'b' } } }),
-    useWorkspaces: selector({ items: [], pinnedSessionIds: ['a'], archivedSessionIds: [] }),
+    useWorkspaces: selector({ items: [], pinnedSessionIds, archivedSessionIds: [] }),
     useSessionStatus: selector(new Map()),
     useDisplayPreferences: selector({ order: ['pinned'], enabled: { pinned: true } }),
     useSwitcherAvailable: selector(false), useUseSwitcher: selector(false),
@@ -588,7 +588,14 @@ test('status pill shows the real watched count first and switches glyphs without
     .map(el => el.props.children)
   try {
     assert.deepEqual(chips(render(undefined)), ['pinned'])
-    assert.deepEqual(counts(render([])), [0, 1])
+    const empty = render([], true)
+    assert.deepEqual(chips(empty), ['pinned'])
+    assert.deepEqual(counts(empty), [1])
+    assert.deepEqual(glyph(empty), [])
+    const pill = (tree: unknown) => findElements(tree, el => el.props['data-dsh-collapsed-sidebar-status-pill'] !== undefined)
+    assert.doesNotMatch(String(pill(empty)[0]?.props['aria-label']), /count\.watch/)
+    assert.equal(pill(render([], false, [])).length, 0)
+    assert.deepEqual(chips(render(['b'], false, [])), ['watched'])
     const eye = render(['b', 'a'])
     assert.deepEqual(chips(eye), ['watched', 'pinned'])
     assert.deepEqual(counts(eye), [2, 1])

@@ -123,7 +123,8 @@ function CollapsedStatusOverlay({
 
   const currentSessionId = useMemo(() => findCurrentSessionId(sessions?.byId), [sessions])
   const chips = display.order.filter(group => display.enabled[group] && summary.counts[group] > 0)
-  const active = watched !== undefined || chips.length > 0
+  const watchedChip = summary.watched.length > 0 ? watched : undefined
+  const active = watchedChip !== undefined || chips.length > 0
   const anchor = useCollapsedAnchor(overlayRef, active)
   const usingSwitcher = switcherAvailable && useSwitcherPref
 
@@ -133,10 +134,10 @@ function CollapsedStatusOverlay({
     }
   }, [active, anchor, usingSwitcher])
 
-  const watchedLabel = watched === undefined ? undefined : t(watched.watchMode ? 'group.watches' : 'group.watched')
+  const watchedLabel = watchedChip === undefined ? undefined : t(watchedChip.watchMode ? 'group.watches' : 'group.watched')
   const statusLabels = chips.map(group => t(`count.${group}`, { n: summary.counts[group] }))
-  const partsText = (watched === undefined ? statusLabels
-    : [t(watched.watchMode ? 'count.watches' : 'count.watched', { n: summary.watched.length }), ...statusLabels]).join(' · ')
+  const partsText = (watchedChip === undefined ? statusLabels
+    : [t(watchedChip.watchMode ? 'count.watches' : 'count.watched', { n: summary.watched.length }), ...statusLabels]).join(' · ')
   const ariaLabel = partsText !== '' ? t('pill.label', { parts: partsText }) : ''
   const tooltipLabel = partsText !== ''
     ? t(usingSwitcher ? 'pill.tooltipSwitcher' : 'pill.tooltip', { parts: partsText })
@@ -175,9 +176,9 @@ function CollapsedStatusOverlay({
               aria-haspopup="dialog"
               onClick={handlePillClick}
             >
-              {watched !== undefined && (
+              {watchedChip !== undefined && (
                 <span className="dsh-css-chip" data-status-group="watched">
-                  <span className="dsh-css-pin-glyph"><WatchedGlyph watchMode={watched.watchMode} /></span>
+                  <span className="dsh-css-pin-glyph"><WatchedGlyph watchMode={watchedChip.watchMode} /></span>
                   <span className="dsh-css-count">{summary.watched.length}</span>
                 </span>
               )}
