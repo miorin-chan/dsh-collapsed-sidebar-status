@@ -42,6 +42,8 @@ import { StatusSettings } from './settings'
 import { findCurrentSessionId, resolveWorkspaceName, summarizeSessions, toMillis, type SessionStatusSnapshot } from './status-model'
 import { PLUGIN_CSS } from './styles'
 import { createSwitcherAvailability, findSwitcherEntry, openSwitcherSessions, SWITCHER_OVERLAY_ID } from './switcher-bridge'
+import { createWatchedSource, type WatchedSummary } from './watched-bridge'
+import { WatchedGlyph } from './watched-glyph'
 import { createUseSwitcherPreference, USE_SWITCHER_STORAGE_KEY } from './use-switcher'
 
 const PACKAGE_NAME = '@miorin/dsh-collapsed-sidebar-status'
@@ -57,6 +59,7 @@ interface OverlayInjected {
     readonly displayPreferences: HostObservable<DisplayPreferences>
     readonly switcherAvailable: HostObservable<boolean>
     readonly useSwitcher: HostObservable<boolean>
+    readonly watchedSummary: HostObservable<WatchedSummary | undefined>
   }
 }
 
@@ -83,6 +86,7 @@ function CollapsedStatusOverlay({
   useDisplayPreferences,
   useSwitcherAvailable,
   useUseSwitcher,
+  useWatchedSummary,
   openSession,
   unpinSession,
   openSwitcher,
@@ -100,6 +104,9 @@ function CollapsedStatusOverlay({
   const switcherAvailable: boolean = useSwitcherAvailable((value: boolean) => value)
   const useSwitcherPref: boolean = useUseSwitcher((value: boolean) => value)
 
+  const watched = useWatchedSummary((value: WatchedSummary | undefined) => value)
+  const watchedIds = watched?.ids
+
   const defaultWorkspaceName = useMemo(() => {
     const translated = workspaceT('workspace.defaultName')
     return translated !== 'workspace.defaultName' ? translated : ''
@@ -109,13 +116,14 @@ function CollapsedStatusOverlay({
     () => summarizeSessions(sessions, statuses, workspaces, {
       defaultWorkspaceName,
       enabled: display.enabled,
+      watchedIds,
     }),
-    [sessions, statuses, workspaces, defaultWorkspaceName, display.enabled],
+    [sessions, statuses, workspaces, defaultWorkspaceName, display.enabled, watchedIds],
   )
 
   const currentSessionId = useMemo(() => findCurrentSessionId(sessions?.byId), [sessions])
   const chips = display.order.filter(group => display.enabled[group] && summary.counts[group] > 0)
-  const active = chips.length > 0
+  const active = watched !== undefined || chips.length > 0
   const anchor = useCollapsedAnchor(overlayRef, active)
   const usingSwitcher = switcherAvailable && useSwitcherPref
 
@@ -125,9 +133,10 @@ function CollapsedStatusOverlay({
     }
   }, [active, anchor, usingSwitcher])
 
-  const partsText = chips
-    .map(group => t(`count.${group}`, { n: summary.counts[group] }))
-    .join(' · ')
+  const watchedLabel = watched === undefined ? undefined : t(watched.watchMode ? 'group.watches' : 'group.watched')
+  const statusLabels = chips.map(group => t(`count.${group}`, { n: summary.counts[group] }))
+  const partsText = (watched === undefined ? statusLabels
+    : [t(watched.watchMode ? 'count.watches' : 'count.watched', { n: summary.watched.length }), ...statusLabels]).join(' · ')
   const ariaLabel = partsText !== '' ? t('pill.label', { parts: partsText }) : ''
   const tooltipLabel = partsText !== ''
     ? t(usingSwitcher ? 'pill.tooltipSwitcher' : 'pill.tooltip', { parts: partsText })
@@ -166,6 +175,12 @@ function CollapsedStatusOverlay({
               aria-haspopup="dialog"
               onClick={handlePillClick}
             >
+              {watched !== undefined && (
+                <span className="dsh-css-chip" data-status-group="watched">
+                  <span className="dsh-css-pin-glyph"><WatchedGlyph watchMode={watched.watchMode} /></span>
+                  <span className="dsh-css-count">{summary.watched.length}</span>
+                </span>
+              )}
               {chips.map(group => {
                 const dotSpec = DOT_STATE_BY_GROUP[group]
                 return (
@@ -189,6 +204,7 @@ function CollapsedStatusOverlay({
               mode={anchor.mode}
               summary={summary}
               order={display.order}
+              watchedLabel={watchedLabel}
               enabled={display.enabled}
               currentSessionId={currentSessionId}
               t={t}
@@ -212,6 +228,7 @@ export function apply(ctx: Context): void {
   const displayPreferences = createDisplayPreferences(storage)
   const useSwitcherPreference = createUseSwitcherPreference(storage)
   const switcherAvailable = createSwitcherAvailability(ctx)
+  const watchedSummary = createWatchedSource(ctx)
   const workspaceT = ctx.locale.bind('workspace')
 
   ctx.effect(() => ctx.locale.register(NS, LABELS), `${NS}: locale`)
@@ -253,6 +270,7 @@ export function apply(ctx: Context): void {
         displayPreferences,
         switcherAvailable,
         useSwitcher: useSwitcherPreference,
+        watchedSummary,
       },
     }),
   }, CollapsedStatusOverlay)), `${NS}: overlay`)

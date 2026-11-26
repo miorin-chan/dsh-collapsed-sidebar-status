@@ -4,7 +4,9 @@
 
 ## 使用说明
 
-1. 合上左侧栏后，在展开按钮旁查看非零计数（默认顺序：置顶对话 → 运行中 → 需要处理 → 已完成）。
+1. 合上左侧栏后，在展开按钮旁查看会话计数。
+   启用「常驻会话」时，常驻总数固定显示在最前面，零个也显示。
+   其他计数只在非零时显示，默认顺序是置顶对话、运行中、需要处理、已完成。
 2. 在插件详情页（或所属列表 Atlas 详情页）的预览条中直接拖动芯片排序、拖入废纸篓隐藏（拖回或点击恢复），
    悬停芯片查看简要说明。
 3. 点击计数打开内置弹窗，支持 `ArrowUp` / `ArrowDown` / `Home` / `End` 与 `Escape` 键盘导航，点击任意会话行直接跳转。
@@ -15,6 +17,9 @@
 
 - 状态归类与优先级对齐 `@deepseek-ai/dsh-client-ui-workspace` `0.2.2-rc.5` 的 `sessionStatuses`，
   置顶列表顺序对齐原生 `pinnedSessionIds`。
+- 常驻插件通过现有 `shell.overlay` 登记公开只读 `watchedSummary`，包含按常驻顺序排列的有效会话 ID 与手表模式。
+  缩略条随登记增删而订阅或解绑，不读取其他插件的本地存储。
+  常驻与原生状态各自计数，弹窗总数按会话去重。
 - 构建、类型与版本检查：`npm test`、`npm run check`（需配置 `DSH_INSTALL_DIR` 与 `DSH_NODE_EXECUTABLE`）
   以及仓库根目录的 `node tools/new-dsh-plugin/cli.mts --check plugins/dsh-collapsed-sidebar-status`。
 - 开发约定见 [AGENTS.md](../AGENTS.md) 与 [AGENTS.local.md](../AGENTS.local.md)。

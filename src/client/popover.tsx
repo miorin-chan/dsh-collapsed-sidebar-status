@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { AnchorLayoutMode } from './anchor'
 import type { NS } from './labels'
-import type { SalientSession, StatusGroup, StatusSummary, WaitingKind } from './status-model'
+import type { SessionRow, StatusGroup, StatusSummary, WaitingKind } from './status-model'
 
 type TranslateFn = PropsLocale<typeof NS>['t']
 type WorkspaceTranslateFn = PropsLocale<'workspace'>['t']
@@ -17,6 +17,7 @@ interface StatusPopoverProps {
   readonly mode: AnchorLayoutMode
   readonly summary: StatusSummary
   readonly order: readonly StatusGroup[]
+  readonly watchedLabel?: string
   readonly enabled: Readonly<Record<StatusGroup, boolean>>
   readonly currentSessionId: SessionId | undefined
   readonly t: TranslateFn
@@ -55,12 +56,12 @@ function formatRelativeStamp(updatedAt: number, now: number, t: TranslateFn): st
   return t(RELATIVE_TIME_KEY[bucket.unit], bucket.unit === 'now' ? undefined : { n: bucket.n })
 }
 
-function sessionDisplayTitle(session: SalientSession, workspaceT: WorkspaceTranslateFn): string {
+function sessionDisplayTitle(session: SessionRow, workspaceT: WorkspaceTranslateFn): string {
   if (session.blank) return workspaceT('session.new')
   return session.title !== '' ? session.title : workspaceT('session.untitled')
 }
 
-function rowMetaLabel(session: SalientSession, now: number, t: TranslateFn, workspaceT: WorkspaceTranslateFn): string {
+function rowMetaLabel(session: SessionRow, now: number, t: TranslateFn, workspaceT: WorkspaceTranslateFn): string {
   if (session.group === 'waiting' && session.waitingKind !== undefined) {
     return workspaceT(COMPACT_WAITING_KEY[session.waitingKind])
   }
@@ -135,6 +136,7 @@ export function StatusPopover({
   mode,
   summary,
   order,
+  watchedLabel,
   enabled,
   currentSessionId,
   t,
@@ -143,6 +145,8 @@ export function StatusPopover({
   onUnpinSession,
   onClose,
 }: StatusPopoverProps): ReactNode {
+  const watchedOnlyCount = watchedLabel === undefined ? 0 : summary.watched.filter(row => row.group === undefined).length
+  const total = summary.counts.total + watchedOnlyCount
   const surfaceRef = useRef<HTMLDivElement>(null)
   const mountedRef = useRef(true)
   const [now, setNow] = useState(Date.now)
@@ -182,12 +186,13 @@ export function StatusPopover({
       observer?.disconnect()
       window.removeEventListener('resize', updatePosition)
     }
-  }, [anchorEl, mode, summary.counts.total])
+  }, [anchorEl, mode, total])
 
   useEffect(() => {
     const surface = surfaceRef.current
     const firstRow = surface?.querySelector<HTMLButtonElement>('[data-dsh-css-row]')
-    firstRow?.focus({ preventScroll: true })
+    const focusTarget = firstRow ?? surface
+    focusTarget?.focus({ preventScroll: true })
   }, [])
 
   useEffect(() => {
@@ -263,9 +268,12 @@ export function StatusPopover({
     }
   }
 
-  const groups: readonly { readonly id: StatusGroup; readonly items: readonly SalientSession[] }[] = order
+  const groups: { id: StatusGroup | 'watched'; label: string; items: readonly SessionRow[] }[] = order
     .filter(id => enabled[id] && summary.byGroup[id].length > 0)
-    .map(id => ({ id, items: summary.byGroup[id] }))
+    .map(id => ({ id, label: t(`group.${id}`), items: summary.byGroup[id] }))
+  if (watchedLabel !== undefined && summary.watched.length > 0) {
+    groups.unshift({ id: 'watched', label: watchedLabel, items: summary.watched })
+  }
 
   const unpinLabel = resolveUnpinLabel(workspaceT, t)
   const Surface = MenuSurface ?? 'div'
@@ -276,6 +284,7 @@ export function StatusPopover({
       compact
       phase="enter"
       role="dialog"
+      tabIndex={-1}
       aria-label={t('popover.title')}
       data-dsh-collapsed-sidebar-status-popover=""
       className="dsh-css-popover"
@@ -284,21 +293,21 @@ export function StatusPopover({
     >
       <div className="dsh-css-popover-header">
         <span className="dsh-css-popover-title">{t('popover.title')}</span>
-        <span className="dsh-css-popover-total">{summary.counts.total}</span>
+        <span className="dsh-css-popover-total">{total}</span>
       </div>
       {groups.length === 0 ? (
         <div className="dsh-css-popover-empty" role="status">{t('popover.empty')}</div>
       ) : (
         <div className="dsh-css-popover-scroll">
           {groups.map(group => {
-            const dotState = DOT_STATE_BY_GROUP[group.id]
             return (
-              <section key={group.id} className="dsh-css-group" aria-label={t(`group.${group.id}`)}>
+              <section key={group.id} className="dsh-css-group" aria-label={group.label}>
                 <div className="dsh-css-group-heading">
-                  <span>{t(`group.${group.id}`)}</span>
+                  <span>{group.label}</span>
                   <span className="dsh-css-group-count">{group.items.length}</span>
                 </div>
                 {group.items.map(session => {
+                  const dotState = session.group === undefined ? undefined : DOT_STATE_BY_GROUP[session.group]
                   const title = sessionDisplayTitle(session, workspaceT)
                   const meta = rowMetaLabel(session, now, t, workspaceT)
                   const current = session.id === currentSessionId
@@ -342,12 +351,12 @@ export function StatusPopover({
                           )}
                         </span>
                         {meta !== '' && (
-                          <span className="dsh-css-row-meta" data-state={group.id === 'waiting' ? 'warning' : undefined}>
+                          <span className="dsh-css-row-meta" data-state={session.group === 'waiting' ? 'warning' : undefined}>
                             {meta}
                           </span>
                         )}
                       </button>
-                      {group.id !== 'pinned' && session.pinned && (
+                      {group.id !== 'watched' && group.id !== 'pinned' && session.pinned && (
                         <UnpinButton
                           sessionId={session.id}
                           label={unpinLabel}

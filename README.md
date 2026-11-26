@@ -10,7 +10,10 @@ with a quick-jump popover.
   2. **Running** (`ongoing` spinner): active turn or running subagents.
   3. **Completed** (`done` dot): finished outside the active view and still unread.
   4. **Pinned** (`pin` glyph): pinned conversations kept ready at hand.
-- Displays only non-zero enabled counts; hides completely when no enabled category has sessions.
+- With **Watched sessions** enabled, its total (including zero) appears first,
+  using an eye or a watch according to Watch Mode.
+- Other categories appear only when enabled and non-zero.
+  The badge hides when there are no counts to show.
 - Adapts to macOS Desktop titlebars, narrow drawer headers, Windows custom captions, and the 56 px Web rail,
   while dynamically updating `--dsh-frame-leading-clearance` / `--dsh-windows-menu-start` so header titles stay clear.
 - Clicking the badge opens a grouped popover listing those sessions in your chosen order

@@ -553,7 +553,90 @@ function findElements(
   return results
 }
 
-test('status popover unpin button unpins pinned sessions in pinned and status groups without opening them', async () => {
+test('status pill shows the real watched count first and switches glyphs without losing the pin', () => {
+  const { ctx, slotEntries, effects } = createFakeContext()
+  const stubReact = {
+    ...react,
+    useMemo: (get: () => unknown) => get(), useRef: () => ({ current: null }),
+    useEffect: () => {}, useLayoutEffect: () => {},
+    useState: (initial: unknown) => [initial === null ? { mode: 'rail', target: {} } : initial, () => {}],
+  }
+  const stubPlugin = registration!.factory(id => {
+    if (id === 'react') return stubReact
+    if (id === 'react/jsx-runtime') return jsxRuntime
+    if (id === 'react-dom') return { createPortal: (node: unknown) => node }
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
+    throw new Error(`Unexpected module request: ${id}`)
+  })
+  stubPlugin.apply(ctx)
+  const overlay = slotEntries.get('shell.overlay')![0]!.component as (props: object) => unknown
+  const selector = (value: unknown) => (select: (x: unknown) => unknown) => select(value)
+  const render = (ids: string[] | undefined, watchMode = false) => overlay({
+    useSessions: selector({ ids: ['a', 'b'], byId: { a: { id: 'a' }, b: { id: 'b' } } }),
+    useWorkspaces: selector({ items: [], pinnedSessionIds: ['a'], archivedSessionIds: [] }),
+    useSessionStatus: selector(new Map()),
+    useDisplayPreferences: selector({ order: ['pinned'], enabled: { pinned: true } }),
+    useSwitcherAvailable: selector(false), useUseSwitcher: selector(false),
+    useWatchedSummary: selector(ids === undefined ? undefined : { ids, watchMode }),
+    workspaceT: (key: string) => key, t: (key: string, arg: unknown) => `${key}:${JSON.stringify(arg)}`,
+  })
+  const chips = (tree: unknown) => findElements(tree, el => el.props['data-status-group'] !== undefined)
+    .map(el => el.props['data-status-group'])
+  const glyph = (tree: unknown) => findElements(tree, el => el.props['data-dsh-watch-icon'] !== undefined)
+    .map(el => el.props['data-dsh-watch-icon'])
+  const counts = (tree: unknown) => findElements(tree, el => el.props.className === 'dsh-css-count')
+    .map(el => el.props.children)
+  try {
+    assert.deepEqual(chips(render(undefined)), ['pinned'])
+    assert.deepEqual(counts(render([])), [0, 1])
+    const eye = render(['b', 'a'])
+    assert.deepEqual(chips(eye), ['watched', 'pinned'])
+    assert.deepEqual(counts(eye), [2, 1])
+    assert.deepEqual(glyph(eye), ['eye'])
+    assert.deepEqual(glyph(render(['b', 'a'], true)), ['watch'])
+  } finally {
+    for (const effect of effects.toReversed()) effect.dispose()
+  }
+})
+
+test('watched source follows provider activation, replacement, and live mode', () => {
+  const { ctx, effects, slotEntries, registerSlot } = createFakeContext()
+  plugin.apply(ctx)
+  const { hooks: { watchedSummary: source } } = slotEntries.get('shell.overlay')![0]!.inject!() as {
+    hooks: { watchedSummary: { getSnapshot(): unknown; subscribe(fn: () => void): () => void } }
+  }
+  const seen: unknown[] = []
+  const stop = source.subscribe(() => seen.push(source.getSnapshot()))
+  try {
+    assert.equal(source.getSnapshot(), undefined)
+    const entry = { name: 'shell.overlay', id: 'dsh-watched-sessions.watch-mode' }
+    const removeOld = registerSlot({ ...entry, inject: () => ({ hooks: { watchMode: true } }) }, null)
+    assert.equal(source.getSnapshot(), undefined)
+    removeOld()
+    let value = { ids: ['watch-a'], watchMode: false }
+    let publish: (() => void) | undefined
+    const remove = registerSlot({ ...entry, inject: () => ({ hooks: { watchedSummary: {
+      getSnapshot: () => value,
+      subscribe(listener: () => void) { publish = listener; return () => { publish = undefined } },
+    } } }) }, null)
+    assert.equal(seen.at(-1), value)
+    value = { ids: ['watch-a'], watchMode: true }
+    publish!()
+    assert.equal(seen.at(-1), value)
+    remove()
+    assert.equal(seen.at(-1), undefined)
+    assert.equal(publish, undefined)
+    registerSlot({ ...entry, inject: () => ({ hooks: { watchedSummary: {
+      getSnapshot: () => ({ ids: [42], watchMode: true }), subscribe: () => () => {},
+    } } }) }, null)
+    assert.equal(source.getSnapshot(), undefined)
+  } finally {
+    stop()
+    for (const effect of effects.toReversed()) effect.dispose()
+  }
+})
+
+test('status popover keeps watched sessions first and native unpin actions unchanged', async () => {
   const { ctx, unpinnedSessions, slotEntries, effects } = createFakeContext()
   const stubReact = {
     ...react,
@@ -592,6 +675,10 @@ test('status popover unpin button unpins pinned sessions in pinned and status gr
     const unpinned: string[] = []
     let closed = 0
     const summary = {
+      watched: [
+        { id: 's-watch', title: 'Watched Session', pinned: false, updatedAt: 500, runningSubagentCount: 0 },
+        { id: 's-pin', title: 'Pinned Session', pinned: true, group: 'pinned', updatedAt: 500, runningSubagentCount: 0 },
+      ],
       waiting: [],
       running: [
         { id: 's-run-pin', title: 'Running Pinned', pinned: true, group: 'running', updatedAt: 2000, runningSubagentCount: 0 },
@@ -624,6 +711,7 @@ test('status popover unpin button unpins pinned sessions in pinned and status gr
       anchorEl,
       mode: 'header-seat',
       summary,
+      watchedLabel: 'Watched sessions',
       order: ['pinned', 'running', 'waiting', 'completed'],
       enabled: { pinned: true, running: true, waiting: true, completed: true },
       currentSessionId: undefined,
@@ -647,9 +735,11 @@ test('status popover unpin button unpins pinned sessions in pinned and status gr
     assert.equal(closed, 0)
 
     const rowBtns = findElements(popoverEl, el => el.props['data-dsh-css-row'] !== undefined)
-    assert.equal(rowBtns.length, 3)
-    ;(rowBtns[2]!.props.onClick as () => void)()
-    assert.deepEqual(opened, ['s-run-plain'])
+    assert.equal(rowBtns.length, 5)
+    assert.equal(rowBtns[0]!.props.title, 'Watched Session')
+    assert.equal(findElements(popoverEl, el => el.props.className === 'dsh-css-popover-total')[0]?.props.children, 4)
+    ;(rowBtns[0]!.props.onClick as () => void)()
+    assert.deepEqual(opened, ['s-watch'])
     assert.equal(closed, 1)
 
     // Verify rejected unpinSession promise is handled without throwing an unhandled rejection.
