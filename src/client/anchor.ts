@@ -202,6 +202,7 @@ export function useCollapsedAnchor(
       const leadingSeat = frame.querySelector<HTMLElement>(':scope > [data-shell-leading]')
       if (leadingSeat !== null && !leadingSeat.hasAttribute('inert')) {
         if (currentMode === 'header-seat' && currentMount !== null && currentMount.parentElement === leadingSeat) {
+          syncLeadingClearance()
           return
         }
         cleanupMount()
@@ -223,6 +224,7 @@ export function useCollapsedAnchor(
 
       if (rootEl.hasAttribute('data-windows-titlebar')) {
         if (currentMode === 'windows-caption' && currentMount !== null && currentMount.parentElement === frame) {
+          syncWindowsMenuStart()
           return
         }
         cleanupMount()
