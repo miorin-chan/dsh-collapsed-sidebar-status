@@ -307,53 +307,8 @@ export const PLUGIN_CSS = `
 `
 
 export const SETTINGS_CSS = `
-.dsh-css-settings-root {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  container-type: inline-size;
-  color: var(--dsw-alias-label-primary);
-}
-
-[data-dsh-aggregate-member] .dsh-css-head {
-  display: none;
-}
-
-.dsh-css-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.dsh-css-heading {
-  margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-primary);
-}
-
-.dsh-css-list {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .dsh-css-preview-bar {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 10px 12px;
-  padding: 12px 0;
-}
-
-.dsh-css-preview-bar:first-child {
-  padding-top: 4px;
-}
-
-.dsh-css-preview-bar:last-child {
-  padding-bottom: 4px;
 }
 
 .dsh-css-preview-left {
@@ -527,82 +482,9 @@ export const SETTINGS_CSS = `
   align-items: center;
 }
 
-.dsh-css-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  align-self: flex-start;
-  margin-top: 2px;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.dsh-css-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  flex: 1;
-  min-width: 0;
-}
-
-.dsh-css-setting-label {
-  font-size: 13.5px;
-  font-weight: 500;
-  line-height: 20px;
-  color: var(--dsw-alias-label-primary);
-  cursor: pointer;
-}
-
-.dsh-css-setting-description {
-  margin: 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
-  overflow-wrap: anywhere;
-}
-
-.dsh-css-switcher-row {
-  display: flex;
-  align-items: center;
-  gap: 10px 12px;
-  min-width: 0;
-  padding: 12px 0;
-  border-top: 0.5px solid var(--dsw-alias-border-l1);
-}
-
-.dsh-css-switcher-row:last-child {
-  padding-bottom: 4px;
-}
-
-.dsh-css-control {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  margin-inline-start: 4px;
-}
-
 @container (max-width: 440px) {
-  .dsh-css-preview-bar,
-  .dsh-css-switcher-row {
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-
   .dsh-css-preview-left {
     flex: 1 1 100%;
-  }
-
-  .dsh-css-copy {
-    flex: 1 1 calc(100% - 32px);
-  }
-
-  .dsh-css-control {
-    width: 100%;
-    box-sizing: border-box;
-    margin-inline-start: 0;
-    padding-inline-start: 32px;
   }
 }
 

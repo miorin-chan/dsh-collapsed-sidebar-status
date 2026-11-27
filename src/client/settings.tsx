@@ -11,6 +11,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { HostObservable, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { KnobItem, KnobRow, KnobsPanel } from '@miorin/dsh-plugin-knobs-ui'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
 import {
@@ -171,15 +172,15 @@ export function StatusSettings({
   const switcherLabel = t('setting.useSwitcher.label')
 
   return (
-    <div className="dsh-css-settings-root" data-dsh-collapsed-sidebar-status-settings="">
-      <style>{PLUGIN_CSS + SETTINGS_CSS}</style>
-
-      <div className="dsh-css-head">
-        <h4 className="dsh-css-heading">{t('setting.section.title')}</h4>
-      </div>
-
-      <div className="dsh-css-list">
-        <div className="dsh-css-preview-bar" data-dsh-css-preview="">
+    <KnobsPanel
+      scope="@miorin/dsh-collapsed-sidebar-status"
+      heading={t('setting.section.title')}
+      className="dsh-css-settings-root"
+      data-dsh-collapsed-sidebar-status-settings=""
+      styles={PLUGIN_CSS + SETTINGS_CSS}
+    >
+      <KnobItem>
+        <div className="knobs-row dsh-css-preview-bar" data-dsh-css-preview="">
           <div className="dsh-css-preview-left">
             <Tooltip label={t('setting.preview.tooltip')} side="top" delayMs={250} portal>
               <span className="dsh-css-preview-label">{t('setting.preview.label')}</span>
@@ -318,31 +319,24 @@ export function StatusSettings({
             </Button>
           </div>
         </div>
+      </KnobItem>
 
-        {hasSwitcher && (
-          <div className="dsh-css-switcher-row" data-dsh-css-switcher-setting="">
-            <span className="dsh-css-icon" aria-hidden="true">
-              <IconSearchOutlineMedium size={16} />
-            </span>
-            <div className="dsh-css-copy">
-              <span
-                className="dsh-css-setting-label"
-                onClick={() => { useSwitcherPreference.setEnabled(!useSwitcher) }}
-              >
-                {switcherLabel}
-              </span>
-              <p className="dsh-css-setting-description">{t('setting.useSwitcher.description')}</p>
-            </div>
-            <div className="dsh-css-control">
-              <Switch
-                checked={useSwitcher}
-                onChange={next => { useSwitcherPreference.setEnabled(next) }}
-                label={switcherLabel}
-              />
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+      {hasSwitcher && (
+        <KnobRow
+          data-dsh-css-switcher-setting=""
+          icon={<IconSearchOutlineMedium size={16} />}
+          title={switcherLabel}
+          onTitleClick={() => { useSwitcherPreference.setEnabled(!useSwitcher) }}
+          description={t('setting.useSwitcher.description')}
+          control={(
+            <Switch
+              checked={useSwitcher}
+              onChange={next => { useSwitcherPreference.setEnabled(next) }}
+              label={switcherLabel}
+            />
+          )}
+        />
+      )}
+    </KnobsPanel>
   )
 }
