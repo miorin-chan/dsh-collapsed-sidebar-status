@@ -26,3 +26,13 @@ To install from a source checkout, run `npm ci` in this directory and select it 
 If you use **List Atlas** (`@miorin/dsh-atlas-list`), update that bundle instead of installing both.
 
 [Project documentation](docs/README.md)
+
+## Screenshots
+
+Click the count on the collapsed sidebar to open the session quick-jump list.
+The screenshots show the Chinese interface.
+
+| | Light | Dark |
+| --- | --- | --- |
+| Quick-jump popover | ![Status popover listing one pinned session (light theme)](docs/assets/screenshots/main-light.png) | ![Status popover listing one pinned session (dark theme)](docs/assets/screenshots/main-dark.png) |
+| Status count | ![Collapsed sidebar badge showing one pinned session (light theme)](docs/assets/screenshots/entry-light.png) | ![Collapsed sidebar badge showing one pinned session (dark theme)](docs/assets/screenshots/entry-dark.png) |

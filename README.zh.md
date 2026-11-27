@@ -23,3 +23,12 @@
 若使用 **列表模块化改良计划**（`@miorin/dsh-atlas-list`），请直接通过聚合包启用，不要重复安装独立包。
 
 [项目文档](docs/README.md)
+
+## 界面截图
+
+点击合起侧栏上的计数，即可打开会话快速跳转列表。
+
+| | 浅色 | 深色 |
+| --- | --- | --- |
+| 快速跳转弹窗 | ![状态与置顶会话弹窗中的一条置顶对话（浅色主题）](docs/assets/screenshots/main-light.png) | ![状态与置顶会话弹窗中的一条置顶对话（深色主题）](docs/assets/screenshots/main-dark.png) |
+| 状态计数 | ![合起侧栏上的置顶会话计数（浅色主题）](docs/assets/screenshots/entry-light.png) | ![合起侧栏上的置顶会话计数（深色主题）](docs/assets/screenshots/entry-dark.png) |
