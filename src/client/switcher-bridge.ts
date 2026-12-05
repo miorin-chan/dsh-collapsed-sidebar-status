@@ -8,6 +8,7 @@
  *   only while the switcher entry is present.
  */
 import type { Context } from '@deepseek-ai/cordis'
+import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { HostObservable, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
 
@@ -28,6 +29,8 @@ interface ShortcutRegistryLike {
     }
   }>
 }
+
+type ShortcutsWithRegistry = Shortcuts & { readonly registry?: ShortcutRegistryLike }
 
 export function findSwitcherEntry(ctx: Pick<Context, 'slots'>): StoredEntry | undefined {
   try {
@@ -65,7 +68,7 @@ export function openSwitcherSessions(
 
   try {
     const shortcuts = typeof ctx.get === 'function'
-      ? ctx.get('shortcuts') as { readonly registry?: ShortcutRegistryLike } | undefined
+      ? ctx.get('shortcuts') as ShortcutsWithRegistry | undefined
       : undefined
     const commands = shortcuts?.registry?.commands
     const command = commands instanceof Map ? commands.get('session.search') : undefined

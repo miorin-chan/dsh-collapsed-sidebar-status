@@ -222,6 +222,7 @@ function CollapsedStatusOverlay({
   )
 }
 
+export const name = PACKAGE_NAME
 export const inject = ['slots', 'locale', 'uiWorkspace']
 
 export function apply(ctx: Context): void {

@@ -11,6 +11,7 @@ const reactDom = require('react-dom')
 let registration: {
   id: string
   factory: (req: (id: string) => unknown) => {
+    name?: string
     inject: string[]
     apply: (ctx: FakeContext) => void
     __test: Record<string, unknown>
@@ -246,6 +247,7 @@ const {
 }
 
 test('declares required services and host plugin exports clean apply', async () => {
+  assert.equal(plugin.name, '@miorin/dsh-collapsed-sidebar-status')
   assert.ok(plugin.inject.includes('slots'))
   assert.ok(plugin.inject.includes('locale'))
   assert.ok(plugin.inject.includes('uiWorkspace'))
