@@ -72,11 +72,7 @@ interface FakeContext {
     openSession: (id: string) => void
     unpinSession: (id: string) => Promise<void>
   }
-  shortcuts?: {
-    registry?: {
-      commands?: Map<string, { resolve: (context: { modal: null; region: 'page' }) => { status: string; run?: () => void } }>
-    }
-  }
+  get?: (name: string) => unknown
   slots: {
     inject: (name: string, mount: () => () => void) => () => void
     register: (options: StoredSlotEntry['options'] & { inject?: () => Record<string, unknown> }, component: unknown) => () => void
@@ -475,6 +471,59 @@ test('useSwitcher preference persists safely and switcher bridge opens Mod+K dia
 
   remove()
   assert.equal(openSwitcherSessions(ctx), false)
+
+  // Regression: when controls.toggle is absent, fall back via ctx.get('shortcuts')
+  // without reading ctx.shortcuts directly (which throws in Cordis without `inject`).
+  const removeFallbackEntry = registerSlot({
+    name: 'shell.overlay',
+    id: 'dsh-workspace-switcher',
+    inject: () => ({}),
+  }, () => null)
+
+  let directShortcutsRead = false
+  Object.defineProperty(ctx, 'shortcuts', {
+    configurable: true,
+    get() {
+      directShortcutsRead = true
+      throw new Error('cannot get property "shortcuts" without inject')
+    },
+  })
+
+  try {
+    // Missing ctx.get returns false without touching ctx.shortcuts.
+    assert.equal(openSwitcherSessions(ctx), false)
+    assert.equal(directShortcutsRead, false)
+
+    // Unhandled command result returns false.
+    ctx.get = name => (name === 'shortcuts'
+      ? {
+          registry: {
+            commands: new Map([['session.search', { resolve: () => ({ status: 'ignored' }) }]]),
+          },
+        }
+      : undefined)
+    assert.equal(openSwitcherSessions(ctx), false)
+    assert.equal(directShortcutsRead, false)
+
+    // Handled command resolves and runs via ctx.get('shortcuts').
+    let fallbackRuns = 0
+    ctx.get = name => (name === 'shortcuts'
+      ? {
+          registry: {
+            commands: new Map([['session.search', {
+              resolve: () => ({ status: 'handled', run: () => { fallbackRuns++ } }),
+            }]]),
+          },
+        }
+      : undefined)
+    assert.equal(openSwitcherSessions(ctx), true)
+    assert.equal(fallbackRuns, 1)
+    assert.equal(directShortcutsRead, false)
+  } finally {
+    delete (ctx as unknown as Record<string, unknown>).shortcuts
+    delete ctx.get
+    removeFallbackEntry()
+  }
 })
 
 test('settings panel uses compact preview bar with trash tray, tooltips, unified card layout, and responsive styles', () => {

@@ -265,7 +265,7 @@ export function apply(ctx: Context): void {
     inject: (): OverlayInjected => ({
       openSession: id => ctx.uiWorkspace.openSession(id),
       unpinSession: id => Promise.resolve(ctx.uiWorkspace.unpinSession(id)),
-      openSwitcher: () => openSwitcherSessions(ctx as Parameters<typeof openSwitcherSessions>[0]),
+      openSwitcher: () => openSwitcherSessions(ctx),
       workspaceT,
       hooks: {
         displayPreferences,

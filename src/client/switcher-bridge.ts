@@ -4,11 +4,10 @@
  * Internal shapes verified against `@miorin/dsh-workspace-switcher` 0.1.0 and DSH 0.2.2-rc.5:
  * - `shell.overlay` entry with `options.id === 'dsh-workspace-switcher'`
  * - `entry.inject?.().controls.toggle('sessions')`
- * - Fallback to `ctx.shortcuts.registry.commands.get('session.search')?.resolve(...)`
+ * - Fallback to `ctx.get('shortcuts')?.registry.commands.get('session.search')?.resolve(...)`
  *   only while the switcher entry is present.
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { HostObservable, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
 
@@ -45,7 +44,9 @@ export function createSwitcherAvailability(ctx: Pick<Context, 'slots'>): HostObs
   }
 }
 
-export function openSwitcherSessions(ctx: Pick<Context, 'slots'> & { readonly shortcuts?: Context['shortcuts'] }): boolean {
+export function openSwitcherSessions(
+  ctx: Pick<Context, 'slots'> & { readonly get?: (name: 'shortcuts') => unknown },
+): boolean {
   const entry = findSwitcherEntry(ctx)
   if (entry === undefined) return false
 
@@ -63,7 +64,9 @@ export function openSwitcherSessions(ctx: Pick<Context, 'slots'> & { readonly sh
   }
 
   try {
-    const shortcuts = (ctx as { readonly shortcuts?: { readonly registry?: ShortcutRegistryLike } }).shortcuts
+    const shortcuts = typeof ctx.get === 'function'
+      ? ctx.get('shortcuts') as { readonly registry?: ShortcutRegistryLike } | undefined
+      : undefined
     const commands = shortcuts?.registry?.commands
     const command = commands instanceof Map ? commands.get('session.search') : undefined
     const result = command?.resolve?.({ modal: null, region: 'page' })
