@@ -18,10 +18,10 @@ import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { createElement, useEffect, useMemo, useRef, useState } from 'react'
+import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { isRelevantFrameMutation, useCollapsedAnchor } from './anchor'
@@ -63,7 +63,22 @@ interface OverlayInjected {
   }
 }
 
-type OverlayProps = PropsRuntime<'shell.overlay'> & PropsLocale<typeof NS> & InjectFace<OverlayInjected>
+const EMPTY_STATUSES: SessionStatusSnapshot = new Map()
+const NOOP_SUBSCRIBE = (): (() => void) => () => {}
+
+/**
+ * Stand-in selector hook when `useSessionStatus` is absent from runtime props
+ * (or typed out of `GlobalStandardProps` after its owner moved in DSH 0.2.3).
+ * Keeps one `useSyncExternalStore` call so hook order never shifts.
+ */
+function useEmptyStatuses<Selected>(selector: (value: SessionStatusSnapshot) => Selected): Selected {
+  useSyncExternalStore(NOOP_SUBSCRIBE, () => EMPTY_STATUSES, () => EMPTY_STATUSES)
+  return selector(EMPTY_STATUSES)
+}
+
+type OverlayProps = Omit<PropsRuntime<'shell.overlay'>, 'useSessionStatus'> & {
+  readonly useSessionStatus?: SnapshotSelectorHook<SessionStatusSnapshot> | undefined
+} & PropsLocale<typeof NS> & InjectFace<OverlayInjected>
 
 const DOT_STATE_BY_GROUP: Readonly<Partial<Record<StatusGroup, { readonly dot: StateDotState; readonly dotSize: number }>>> = {
   waiting: { dot: 'warning', dotSize: 10 },
@@ -98,7 +113,10 @@ function CollapsedStatusOverlay({
   const [open, setOpen] = useState(false)
 
   const sessions = useSessions((state: SessionListState) => state)
-  const statuses = useSessionStatus((state: SessionStatusSnapshot) => state)
+  const selectStatuses: SnapshotSelectorHook<SessionStatusSnapshot> = typeof useSessionStatus === 'function'
+    ? useSessionStatus
+    : useEmptyStatuses
+  const statuses = selectStatuses((state: SessionStatusSnapshot) => state)
   const workspaces = useWorkspaces((state: WorkspaceSnapshot) => state)
   const display: DisplayPreferences = useDisplayPreferences((value: DisplayPreferences) => value)
   const switcherAvailable: boolean = useSwitcherAvailable((value: boolean) => value)

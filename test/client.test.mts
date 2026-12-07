@@ -926,3 +926,62 @@ test('anchor mutation filter ignores streaming chat updates and restores host cs
     g.ResizeObserver = prevResize
   }
 })
+
+test('CollapsedStatusOverlay degrades cleanly when useSessionStatus is omitted', () => {
+  const { ctx, effects, slotEntries } = createFakeContext()
+  const hookCalls: string[] = []
+  const stubReact = {
+    ...react,
+    useRef: (initial: unknown) => { hookCalls.push('useRef'); return { current: initial } },
+    useState: (initial: unknown) => { hookCalls.push('useState'); return [initial, () => {}] },
+    useMemo: (factory: () => unknown) => { hookCalls.push('useMemo'); return factory() },
+    useEffect: () => { hookCalls.push('useEffect') },
+    useLayoutEffect: () => { hookCalls.push('useLayoutEffect') },
+    useSyncExternalStore: (_sub: () => () => void, snap: () => unknown) => { hookCalls.push('useSyncExternalStore'); return snap() },
+  }
+  const isolatedPlugin = registration!.factory((id: string) => {
+    if (id === 'react') return stubReact
+    if (id === 'react/jsx-runtime') return jsxRuntime
+    if (id === 'react-dom') return reactDom
+    if (id === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
+    throw new Error(`Unexpected module request: ${id}`)
+  })
+  isolatedPlugin.apply(ctx)
+  const overlay = slotEntries.get('shell.overlay')?.[0]
+  assert.ok(overlay)
+  const Component = overlay.component as (props: Record<string, unknown>) => unknown
+  const baseProps = {
+    useSessions: (sel: (s: unknown) => unknown) => sel({ ids: [], byId: {}, projectionsBySession: {} }),
+    useWorkspaces: (sel: (s: unknown) => unknown) => sel({ items: [], archivedSessionIds: [], pinnedSessionIds: [] }),
+    useDisplayPreferences: (sel: (s: unknown) => unknown) => sel({
+      order: ['waiting', 'running', 'completed', 'pinned'],
+      enabled: { waiting: true, running: true, completed: true, pinned: true },
+    }),
+    useSwitcherAvailable: (sel: (s: unknown) => unknown) => sel(false),
+    useUseSwitcher: (sel: (s: unknown) => unknown) => sel(false),
+    useWatchedSummary: (sel: (s: unknown) => unknown) => sel(undefined),
+    openSession: () => {},
+    unpinSession: async () => {},
+    openSwitcher: () => false,
+    workspaceT: (key: string) => key,
+    t: (key: string) => key,
+  }
+
+  // Missing useSessionStatus falls back to an empty snapshot without throwing.
+  hookCalls.length = 0
+  assert.doesNotThrow(() => Component(baseProps))
+  assert.ok(hookCalls.includes('useSyncExternalStore'))
+
+  // Provided useSessionStatus is invoked directly.
+  let invoked = false
+  assert.doesNotThrow(() => Component({
+    ...baseProps,
+    useSessionStatus: (sel: (s: unknown) => unknown) => {
+      invoked = true
+      return sel(new Map([['s-1', { running: true, pendingInteraction: undefined, completionUnread: false }]]))
+    },
+  }))
+  assert.equal(invoked, true)
+
+  for (const effect of effects) effect.dispose()
+})
