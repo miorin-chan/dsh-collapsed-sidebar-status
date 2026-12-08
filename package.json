@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-collapsed-sidebar-status",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "description": "Show running, waiting, and completed session counts beside the collapsed sidebar controls, with a quick-jump popover.",
   "type": "module",
