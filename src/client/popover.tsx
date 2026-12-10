@@ -5,7 +5,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { AnchorLayoutMode } from './anchor'
+import type { AnchorLayoutMode } from '@miorin/dsh-sidebar-anchors'
 import type { NS } from './labels'
 import type { SessionRow, StatusGroup, StatusSummary, WaitingKind } from './status-model'
 

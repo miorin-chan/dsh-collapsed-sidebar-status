@@ -24,7 +24,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { isRelevantFrameMutation, useCollapsedAnchor } from './anchor'
+import { isRelevantFrameMutation, useCollapsedAnchor } from '@miorin/dsh-sidebar-anchors'
 import {
   ALL_STATUS_GROUPS,
   createDisplayPreferences,
@@ -143,7 +143,12 @@ function CollapsedStatusOverlay({
   const chips = display.order.filter(group => display.enabled[group] && summary.counts[group] > 0)
   const watchedChip = summary.watched.length > 0 ? watched : undefined
   const active = watchedChip !== undefined || chips.length > 0
-  const anchor = useCollapsedAnchor(overlayRef, active)
+  const anchor = useCollapsedAnchor(overlayRef, active, {
+    order: 20,
+    mountAttr: 'data-dsh-collapsed-sidebar-status-mount',
+    windowsAttr: 'data-dsh-collapsed-sidebar-status-windows',
+    railAttr: 'data-dsh-collapsed-sidebar-status-rail',
+  })
   const usingSwitcher = switcherAvailable && useSwitcherPref
 
   useEffect(() => {
