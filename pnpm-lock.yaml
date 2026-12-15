@@ -54,8 +54,8 @@ importers:
         specifier: 0.1.1
         version: 0.1.1(react@19.3.1)
       '@miorin/dsh-sidebar-anchors':
-        specifier: link:../../packages/dsh-sidebar-anchors
-        version: link:../../packages/dsh-sidebar-anchors
+        specifier: 0.1.0
+        version: 0.1.0(react@19.3.1)
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
@@ -838,6 +838,12 @@ packages:
 
   '@miorin/dsh-plugin-knobs-ui@0.1.1':
     resolution: {integrity: sha512-Qt44C0qOtBZEef1gZFerf6ea1VtnUEudSwf8Izxt6G3Kld8mLteFojWUJ2T0keA9I3CO6r71LijmW90yG/aJDg==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    peerDependencies:
+      react: ^18.3.0 || ^19.0.0
+
+  '@miorin/dsh-sidebar-anchors@0.1.0':
+    resolution: {integrity: sha512-T45XZc0ooN5y5KSX6igY7MLyY2UO0wa4uahqcgOBIFkHUCBo1HX0PNgXnwKXYlqPIWREUjnbu0DCatX815r+9w==}
     engines: {node: ^22.18.0 || >=24.11.0}
     peerDependencies:
       react: ^18.3.0 || ^19.0.0
@@ -1775,6 +1781,10 @@ snapshots:
       jsbi: 4.3.2
 
   '@miorin/dsh-plugin-knobs-ui@0.1.1(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+
+  '@miorin/dsh-sidebar-anchors@0.1.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
 

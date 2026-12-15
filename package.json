@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-collapsed-sidebar-status",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "license": "MIT",
   "description": "Show running, waiting, and completed session counts beside the collapsed sidebar controls, with a quick-jump popover.",
   "type": "module",
@@ -81,7 +81,7 @@
     "@deepseek-ai/dsh-client-ui-workspace": "0.3.0-alpha.1",
     "@deepseek-ai/dsh-session": "0.3.0-alpha.1",
     "@miorin/dsh-plugin-knobs-ui": "0.1.1",
-    "@miorin/dsh-sidebar-anchors": "link:../../packages/dsh-sidebar-anchors",
+    "@miorin/dsh-sidebar-anchors": "0.1.0",
     "@types/node": "22.20.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
