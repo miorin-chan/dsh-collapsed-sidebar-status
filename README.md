@@ -19,9 +19,14 @@ or run `pnpm install` in this directory and select it in **Plugins → Add plugi
 
 Click the count on the collapsed sidebar to open the quick-jump list (Chinese UI).
 
-| | Light | Dark |
-| --- | --- | --- |
-| Quick-jump popover | ![Status popover listing one pinned session (light theme)](docs/assets/screenshots/main-light.png) | ![Status popover listing one pinned session (dark theme)](docs/assets/screenshots/main-dark.png) |
-| Status count | ![Collapsed sidebar badge showing one pinned session (light theme)](docs/assets/screenshots/entry-light.png) | ![Collapsed sidebar badge showing one pinned session (dark theme)](docs/assets/screenshots/entry-dark.png) |
+**Quick-jump popover**
+
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-dark.png"> <img
+width="275" alt="Status popover listing one pinned session" src="docs/assets/screenshots/main-light.png"> </picture>
+
+**Status count**
+
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entry-dark.png"> <img width="42"
+alt="Collapsed sidebar badge showing one pinned session" src="docs/assets/screenshots/entry-light.png"> </picture>
 
 [Project documentation](docs/README.md)

@@ -14,9 +14,14 @@
 
 ## 界面截图
 
-| | 浅色 | 深色 |
-| --- | --- | --- |
-| 快速跳转弹窗 | ![状态与置顶会话弹窗中的一条置顶对话（浅色主题）](docs/assets/screenshots/main-light.png) | ![状态与置顶会话弹窗中的一条置顶对话（深色主题）](docs/assets/screenshots/main-dark.png) |
-| 状态计数 | ![合起侧栏上的置顶会话计数（浅色主题）](docs/assets/screenshots/entry-light.png) | ![合起侧栏上的置顶会话计数（深色主题）](docs/assets/screenshots/entry-dark.png) |
+**快速跳转弹窗**
+
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-dark.png"> <img
+width="275" alt="状态与置顶会话弹窗中的一条置顶对话" src="docs/assets/screenshots/main-light.png"> </picture>
+
+**状态计数**
+
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entry-dark.png">
+<img width="42" alt="合起侧栏上的置顶会话计数" src="docs/assets/screenshots/entry-light.png"> </picture>
 
 [项目文档](docs/README.md)
