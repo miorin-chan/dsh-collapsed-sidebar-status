@@ -11,9 +11,26 @@ and opens a grouped quick-jump popover on click.
 - Adapts header clearances automatically across Desktop titlebars, narrow drawers, and the 56 px Web rail,
   and hides when no enabled count is non-zero.
 
-Requires DeepSeek Harness `0.2.2-rc.5` or newer.
+Requires DeepSeek Harness `>=0.3.0-alpha.1 <0.3.1-0`.
 Enable **Collapsed sidebar status** in **List Modular Improvement Plan** (`@miorin/dsh-atlas-list`),
-or run `pnpm install` in this directory and select it in **Plugins → Add plugin** (never install both).
+or select the built plugin directory in **Plugins → Add plugin**.
+Use one installation at a time.
+
+## Building from source
+
+Use Node.js 22.18 or newer and pnpm.
+Keep the shared library at `../../packages/dsh-session-list` and run both commands from the plugin directory.
+
+```sh
+pnpm --dir ../../packages/dsh-session-list install --frozen-lockfile
+pnpm install --frozen-lockfile
+```
+
+The build bundles the row and activity checks from `@miorin/dsh-session-list`.
+No extra plugin is required. When the sidebar collapses, its ordinary list snapshot clears,
+so counts use the full session catalog and a separate watched summary.
+Side chats and subagents have no rows of their own.
+A running subagent counts toward its parent’s activity.
 
 ## Screenshots
 

@@ -9,8 +9,23 @@
   可切换点击计数时改用 `Mod+K` 弹窗。
 - 自动适配桌面端标题栏、窄屏抽屉与 56 px Web 窄栏的顶部避让，无可显示计数时自动隐藏。
 
-需要 DeepSeek Harness `0.2.2-rc.5` 或更新版本。可在 **列表模块化改良计划**（`@miorin/dsh-atlas-list`）中直接开启，
-或在源码目录运行 `pnpm install` 后从 **插件 → 添加插件** 选择本目录（勿重复安装）。
+适用于 DeepSeek Harness `>=0.3.0-alpha.1 <0.3.1-0`。
+可在 **列表模块化改良计划**（`@miorin/dsh-atlas-list`）中直接开启，或从 **插件 → 添加插件** 选择构建好的插件目录。
+两种安装方式选其一。
+
+## 从源码构建
+
+使用 Node.js 22.18 或更新版本和 pnpm。
+将共享库放在 `../../packages/dsh-session-list`，在插件目录依次运行以下命令。
+
+```sh
+pnpm --dir ../../packages/dsh-session-list install --frozen-lockfile
+pnpm install --frozen-lockfile
+```
+
+构建时会打入 `@miorin/dsh-session-list` 的会话行和活动判定函数，无需另装插件。
+侧栏合起时普通列表快照会清空，因此状态条从完整会话目录和独立的常驻摘要计算数量。
+侧边会话和子代理不单独列出，活跃子代理计入父会话的运行状态。
 
 ## 界面截图
 

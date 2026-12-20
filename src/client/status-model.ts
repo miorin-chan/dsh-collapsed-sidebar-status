@@ -1,25 +1,20 @@
 /**
  * Pure session status summary and classification for the collapsed sidebar badge.
  *
- * Status precedence and pending-interaction mapping adapted from
- * `@deepseek-ai/dsh-client-ui-workspace` 0.2.2-rc.5 (`src/client/rows/Rows.tsx`,
+ * Status precedence follows `@deepseek-ai/dsh-client-ui-workspace` 0.3.0-rc.4 (`src/client/rows/Rows.tsx`,
  * `sessionStatuses`). Copyright (c) 2026 DeepSeek. MIT License, see
  * ../../LICENSE.deepseek-harness.
  */
-import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { sessionActivity, type AttentionContext, type WaitingKind } from '@miorin/dsh-session-list/attention'
+import { hasSessionRow } from '@miorin/dsh-session-list/catalog'
 import { DEFAULT_DISPLAY_PREFERENCES, type StatusGroup } from './display-preferences'
 
-/** Structural subset of the standard useSessionStatus snapshot (decoupled from owner package across DSH versions). */
-export type SessionStatusSnapshot = ReadonlyMap<SessionId, {
-  readonly running: boolean | undefined
-  readonly pendingInteraction: { readonly kind: string } | undefined
-  readonly completionUnread: boolean
-}>
-
-export type { StatusGroup } from './display-preferences'
-export type WaitingKind = 'approval' | 'plan-review' | 'question'
+export type { StatusGroup, WaitingKind }
+export type SessionStatusSnapshot = AttentionContext['statuses']
+export type SessionCatalogInput = AttentionContext['list']
 
 export interface SessionRow {
   readonly id: SessionId
@@ -52,9 +47,6 @@ export interface StatusSummary {
     readonly total: number
   }
 }
-
-export type SessionCatalogInput = Pick<SessionListState, 'ids' | 'byId'>
-  & Partial<Pick<SessionListState, 'projectionsBySession'>>
 
 export type WorkspaceCatalogInput = Pick<WorkspaceSnapshot, 'items' | 'archivedSessionIds'>
   & Partial<Pick<WorkspaceSnapshot, 'pinnedSessionIds'>>
@@ -106,28 +98,9 @@ export function findCurrentSessionId(
   return undefined
 }
 
-function isWaitingKind(kind: unknown): kind is WaitingKind {
-  return kind === 'approval' || kind === 'plan-review' || kind === 'question'
-}
-
 function compareSalient(left: SalientSession, right: SalientSession): number {
   if (left.updatedAt !== right.updatedAt) return right.updatedAt - left.updatedAt
   return left.id < right.id ? -1 : left.id > right.id ? 1 : 0
-}
-
-function countRunningSubagents(
-  sessionId: SessionId,
-  catalog: SessionCatalogInput,
-  statuses: SessionStatusSnapshot,
-): number {
-  const children = catalog.projectionsBySession?.[sessionId]?.values?.subagentCatalog
-  if (!Array.isArray(children)) return 0
-  let count = 0
-  for (const child of children) {
-    const running = statuses.get(child.id)?.running ?? catalog.byId[child.id]?.running
-    if (running === true) count++
-  }
-  return count
 }
 
 export function summarizeSessions(
@@ -181,35 +154,21 @@ export function summarizeSessions(
     }
   }
 
-  const byId = catalog.byId as Readonly<Record<string, SessionSummary | undefined>>
   const statusMap: SessionStatusSnapshot = statuses ?? new Map()
-  const seen = new Set<string>()
-  const orderedIds: string[] = [...(Array.isArray(catalog.ids) ? catalog.ids : [])]
-  for (const key of Object.keys(byId)) {
-    if (!orderedIds.includes(key)) orderedIds.push(key)
-  }
+  // Each group defines its own order. byId already holds every row once, including rows absent from ids.
+  for (const session of Object.values<SessionSummary>(catalog.byId)) {
+    if (!hasSessionRow(session) || archived.has(session.id)) continue
 
-  for (const id of orderedIds) {
-    if (seen.has(id)) continue
-    seen.add(id)
-    const session = byId[id]
-    if (session === undefined || session.origin === 'subagent' || archived.has(session.id)) continue
-
-    const live = statusMap.get(session.id)
-    const pendingKind = live?.pendingInteraction?.kind
-    const runningSubagentCount = countRunningSubagents(session.id, catalog, statusMap)
-    const isRunning = (live?.running ?? session.running) === true || runningSubagentCount > 0
-    const isDone = live?.completionUnread === true
+    const activity = sessionActivity(session.id, catalog, statusMap)
+    const waitingKind = enabled.waiting ? activity.waiting : undefined
     const isPinned = pinnedOrder.has(session.id)
 
     let group: StatusGroup | undefined
-    let waitingKind: WaitingKind | undefined
-    if (enabled.waiting && isWaitingKind(pendingKind)) {
+    if (waitingKind !== undefined) {
       group = 'waiting'
-      waitingKind = pendingKind
-    } else if (enabled.running && isRunning) {
+    } else if (enabled.running && activity.running) {
       group = 'running'
-    } else if (enabled.completed && isDone) {
+    } else if (enabled.completed && activity.unread) {
       group = 'completed'
     } else if (enabled.pinned && isPinned) {
       group = 'pinned'
@@ -224,7 +183,7 @@ export function summarizeSessions(
       updatedAt: toMillis(session.updatedAt),
       ...(group !== undefined ? { group } : {}),
       ...(waitingKind !== undefined ? { waitingKind } : {}),
-      runningSubagentCount,
+      runningSubagentCount: activity.runningSubagentCount,
       pinned: isPinned,
       ...(workspaceBySession.has(session.id) ? { workspaceName: workspaceBySession.get(session.id) } : {}),
     }

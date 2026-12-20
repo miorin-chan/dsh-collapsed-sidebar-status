@@ -236,8 +236,9 @@ const {
       archivedSessionIds: string[]
       pinnedSessionIds?: string[]
     },
-    options: { defaultWorkspaceName: string; enabled?: Readonly<Record<StatusGroup, boolean>> },
+    options: { defaultWorkspaceName: string; watchedIds?: string[]; enabled?: Readonly<Record<StatusGroup, boolean>> },
   ) => {
+    watched: { id: string; group?: StatusGroup; waitingKind?: string; runningSubagentCount: number }[]
     waiting: { id: string; waitingKind?: string; pinned: boolean; workspaceName?: string }[]
     running: { id: string; runningSubagentCount: number; pinned: boolean }[]
     completed: { id: string; pinned: boolean }[]
@@ -356,6 +357,69 @@ test('summarizeSessions includes pinned sessions, respects precedence & toggles,
   assert.equal(resolveWorkspaceName({ title: 'custom', path: '/a/b' }, '默认工作区'), 'custom')
   assert.equal(resolveWorkspaceName({ title: '', path: '/a/repo-name' }, '默认工作区'), 'repo-name')
   assert.equal(findCurrentSessionId({ a: { id: 'a', retainedBy: { mainView: 0 } }, b: { id: 'b', retainedBy: { mainView: 1 } } }), 'b')
+})
+
+test('the rail counts each eligible catalog row once and keeps watched order independent of status and pin order', () => {
+  const catalog = {
+    ids: ['missing', 'side', 'b', 'b', 'blank', 'archived'],
+    byId: {
+      side: { id: 'side', title: 'Side chat', origin: 'side', running: true },
+      child: { id: 'child', title: 'Worker', origin: 'subagent', running: true },
+      archived: { id: 'archived', title: 'Archived', running: true },
+      b: { id: 'b', title: 'Second', running: true, updatedAt: 10 },
+      blank: { id: 'blank', title: '', blank: true, running: true, updatedAt: 20 },
+      a: { id: 'a', title: 'First', running: true, updatedAt: 10 },
+      idle: { id: 'idle', title: 'Watched only', running: false },
+    },
+  }
+  const watchedIds = ['idle', 'missing', 'side', 'b', 'blank', 'child', 'archived', 'a', 'b']
+  const workspaces = { items: [], archivedSessionIds: ['archived'], pinnedSessionIds: ['missing', 'side', 'child', 'a'] }
+  const summary = summarizeSessions(catalog, new Map(), workspaces, { defaultWorkspaceName: '', watchedIds })
+  assert.deepEqual(summary.counts, { waiting: 0, running: 3, completed: 0, pinned: 0, total: 3 })
+  assert.deepEqual(summary.running.map(row => row.id), ['blank', 'a', 'b'])
+  assert.deepEqual(summary.watched.map(row => [row.id, row.group]), [['idle', undefined], ['b', 'running'], ['a', 'running']])
+})
+
+test('the rail falls back through enabled groups while watched sessions keep their child activity', () => {
+  const catalog = {
+    ids: ['parent', 'stale'],
+    byId: {
+      parent: { id: 'parent', title: 'Delegated', running: false },
+      child: { id: 'child', title: 'Active', origin: 'subagent', running: false },
+      stopped: { id: 'stopped', title: 'Stopped', origin: 'subagent', running: true },
+      stale: { id: 'stale', title: 'Stopped parent', running: true },
+    },
+    projectionsBySession: { parent: { values: { subagentCatalog: [{ id: 'child' }, { id: 'stopped' }] } } },
+  }
+  const statuses = new Map([
+    ['parent', { running: false, pendingInteraction: { kind: 'question' }, completionUnread: true }],
+    ['child', { running: true, pendingInteraction: undefined, completionUnread: false }],
+    ['stopped', { running: false, pendingInteraction: undefined, completionUnread: false }],
+    ['stale', { running: false, pendingInteraction: { kind: 'unknown' }, completionUnread: false }],
+  ])
+  const workspaces = { items: [], archivedSessionIds: [], pinnedSessionIds: ['parent'] }
+  const enabled = { waiting: true, running: true, completed: true, pinned: true }
+  for (const group of ['waiting', 'running', 'completed', 'pinned', undefined] as const) {
+    const summary = summarizeSessions(catalog, statuses, workspaces, {
+      defaultWorkspaceName: '', enabled, watchedIds: ['parent'],
+    })
+    assert.equal(summary.counts.total, group === undefined ? 0 : 1)
+    assert.deepEqual(summary.watched.map(row => row.id), ['parent'])
+    assert.equal(summary.watched[0]?.runningSubagentCount, 1)
+    assert.equal(summary.watched[0]?.waitingKind, group === 'waiting' ? 'question' : undefined)
+    assert.equal(summary.watched[0]?.group, group)
+    if (group !== undefined) {
+      assert.deepEqual(summary[group].map(row => row.id), ['parent'])
+      enabled[group] = false
+    }
+  }
+
+  statuses.delete('child')
+  const stopped = summarizeSessions(catalog, statuses, workspaces, {
+    defaultWorkspaceName: '', enabled: { ...enabled, running: true }, watchedIds: ['parent'],
+  })
+  assert.equal(stopped.counts.total, 0)
+  assert.equal(stopped.watched[0]?.runningSubagentCount, 0)
 })
 
 test('displayPreferences normalizes, places, hides/restores, resets, and handles storage failures', () => {

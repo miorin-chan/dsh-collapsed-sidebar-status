@@ -97,7 +97,8 @@ Check whether new behavior belongs in its own bundle.
 
 ## Verification
 
-- Use `npm install` to install dependencies and build a source checkout.
+- Follow the [source build instructions](README.md#building-from-source)
+  to install the linked library and build the plugin with pnpm.
   Run `npm test` to build and test, and `npm run check` to verify types and the local build artifacts.
   `npm pack --dry-run --json` checks the built package.
 - From the workspace root, run `node tools/new-dsh-plugin/cli.mts --check plugins/<id>` to check the manifest,

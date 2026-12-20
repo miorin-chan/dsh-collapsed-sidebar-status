@@ -15,13 +15,34 @@
 4. 若同时安装了 `@miorin/dsh-workspace-switcher`（Mod+K 插件），详情页会出现「点击状态计数时打开 Mod+K 弹窗」开关，
    开启后可直接改用该弹窗。
 
-## 实现与校验
+## 状态来源与分组
 
-- 状态归类与优先级对齐 `@deepseek-ai/dsh-client-ui-workspace` `0.2.2-rc.5` 的 `sessionStatuses`，
-  置顶列表顺序对齐原生 `pinnedSessionIds`。
-- 常驻插件通过现有 `shell.overlay` 登记公开只读 `watchedSummary`，包含按常驻顺序排列的有效会话 ID 与手表模式。
-  缩略条随登记增删而订阅或解绑，不读取其他插件的本地存储。
-  常驻与原生状态各自计数，弹窗总数按会话去重。
-- 构建、类型与版本检查：`npm test`、`npm run check`（需配置 `DSH_INSTALL_DIR` 与 `DSH_NODE_EXECUTABLE`）
-  以及仓库根目录的 `node tools/new-dsh-plugin/cli.mts --check plugins/dsh-collapsed-sidebar-status`。
-- 开发约定见 [AGENTS.md](../AGENTS.md) 与 [AGENTS.local.md](../AGENTS.local.md)。
+侧栏合起时，普通列表会清空 `ordinaryListScope`。
+状态条直接读取 `useSessions`、`useWorkspaces` 和可选的 `useSessionStatus`。
+[状态模型](../src/client/status-model.ts)只需遍历一次 `byId`。
+每个 ID 在其中只有一条记录，包括未列入 `ids` 的会话。
+`@miorin/dsh-session-list/catalog` 的 `hasSessionRow` 排除缺失记录、侧边会话和子代理。
+状态条另行排除归档会话。空白会话仍可按状态或置顶计数，但不计入常驻。
+
+`@miorin/dsh-session-list/attention` 的 `sessionActivity` 提供等待类型、运行状态、活跃子代理数和未读标记。
+运行状态包含子代理活动，实时状态优先于目录值，缺少实时状态时回退到目录。
+分组按[产品设计](../DESIGN.md)中的优先级跳过已隐藏的项。
+例如隐藏「运行中」后，运行中且未读的置顶会话可落入「已完成」，再隐藏「已完成」则落入「置顶对话」。
+需要处理、运行中、已完成三组按更新时间倒序，同一时间按 ID 升序。
+置顶组沿用 `pinnedSessionIds` 中首次出现的顺序。
+
+[常驻摘要](../src/client/watched-bridge.ts)来自常驻插件在 `shell.overlay` 公开的只读 `watchedSummary`。
+状态条随登记增删而订阅或解绑，不读取其他插件的本地存储。
+常驻组保留提供方顺序和手表模式，独立于四个状态开关。
+弹窗总数按会话去重。
+
+## 构建与校验
+
+按[源码构建步骤](../README.zh.md#从源码构建)准备依赖。
+构建只内联共享库的两个判定函数，随包保留 [共享库许可证](../LICENSE.dsh-session-list)。
+当前参考 `@deepseek-ai/dsh-client-ui-workspace` `0.3.0-rc.4`。
+升级时核对 `src/client/tree.ts` 的会话筛选与活动判定，以及 `src/client/rows/Rows.tsx` 中 `sessionStatuses` 的优先级。
+
+在插件目录运行 `npm test` 和 `npm run check`，后者需要 `DSH_INSTALL_DIR` 和 `DSH_NODE_EXECUTABLE`。
+从工作区根目录运行 `node tools/new-dsh-plugin/cli.mts --check plugins/dsh-collapsed-sidebar-status`。
+开发约定见 [AGENTS.md](../AGENTS.md) 与 [AGENTS.local.md](../AGENTS.local.md)。
