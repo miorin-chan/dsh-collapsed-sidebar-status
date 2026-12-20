@@ -526,6 +526,10 @@ test('useSwitcher preference persists safely and switcher bridge opens Mod+K dia
   assert.equal(brokenPref.setEnabled(true), false)
   assert.equal(brokenPref.getSnapshot(), true)
 
+  const memoryOnly = createUseSwitcherPreference(undefined)
+  assert.equal(memoryOnly.setEnabled(true), false)
+  assert.equal(memoryOnly.getSnapshot(), true)
+
   const { ctx, registerSlot } = createFakeContext()
   assert.equal(openSwitcherSessions(ctx), false)
 

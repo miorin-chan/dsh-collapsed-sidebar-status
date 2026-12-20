@@ -1,18 +1,12 @@
+import { LIST_PREFERENCE_KEYS, readListFlag, writeListFlag } from '@miorin/dsh-session-list/preferences'
+
 /** Client-local preference for opening the Mod+K switcher instead of the built-in popover. */
-export const USE_SWITCHER_STORAGE_KEY = 'dsh.collapsed-sidebar-status.use-switcher.v1'
+export const USE_SWITCHER_STORAGE_KEY = LIST_PREFERENCE_KEYS.countSearch
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
 export function createUseSwitcherPreference(storage: StorageLike | undefined) {
-  function read(): boolean {
-    try {
-      return storage?.getItem(USE_SWITCHER_STORAGE_KEY) === 'true'
-    } catch {
-      return false
-    }
-  }
-
-  let enabled = read()
+  let enabled = readListFlag(storage, USE_SWITCHER_STORAGE_KEY)
   const listeners = new Set<() => void>()
 
   function publish(next: boolean): void {
@@ -28,17 +22,12 @@ export function createUseSwitcherPreference(storage: StorageLike | undefined) {
       return () => { listeners.delete(listener) }
     },
     setEnabled(next: boolean): boolean {
-      let persisted = true
-      try {
-        storage?.setItem(USE_SWITCHER_STORAGE_KEY, String(next))
-      } catch {
-        persisted = false
-      }
+      const persisted = writeListFlag(storage, USE_SWITCHER_STORAGE_KEY, next)
       publish(next)
       return persisted
     },
     sync(): void {
-      publish(read())
+      publish(readListFlag(storage, USE_SWITCHER_STORAGE_KEY))
     },
   }
 }

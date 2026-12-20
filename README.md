@@ -26,7 +26,7 @@ pnpm --dir ../../packages/dsh-session-list install --frozen-lockfile
 pnpm install --frozen-lockfile
 ```
 
-The build bundles the row and activity checks from `@miorin/dsh-session-list`.
+The build bundles the row, activity and preference helpers from `@miorin/dsh-session-list`.
 No extra plugin is required. When the sidebar collapses, its ordinary list snapshot clears,
 so counts use the full session catalog and a separate watched summary.
 Side chats and subagents have no rows of their own.

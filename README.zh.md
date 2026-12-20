@@ -23,7 +23,7 @@ pnpm --dir ../../packages/dsh-session-list install --frozen-lockfile
 pnpm install --frozen-lockfile
 ```
 
-构建时会打入 `@miorin/dsh-session-list` 的会话行和活动判定函数，无需另装插件。
+构建时会打入 `@miorin/dsh-session-list` 的会话行、活动判定和设备偏好函数，无需另装插件。
 侧栏合起时普通列表快照会清空，因此状态条从完整会话目录和独立的常驻摘要计算数量。
 侧边会话和子代理不单独列出，活跃子代理计入父会话的运行状态。
 
