@@ -86,18 +86,6 @@ export function resolveWorkspaceName(
   return base !== '' ? base : undefined
 }
 
-export function findCurrentSessionId(
-  byId: Readonly<Record<string, Pick<SessionSummary, 'id' | 'retainedBy'> | undefined>> | undefined,
-): SessionId | undefined {
-  if (byId === undefined) return undefined
-  for (const session of Object.values(byId)) {
-    if (session !== undefined && (session.retainedBy?.mainView ?? 0) > 0) {
-      return session.id
-    }
-  }
-  return undefined
-}
-
 function compareSalient(left: SalientSession, right: SalientSession): number {
   if (left.updatedAt !== right.updatedAt) return right.updatedAt - left.updatedAt
   return left.id < right.id ? -1 : left.id > right.id ? 1 : 0

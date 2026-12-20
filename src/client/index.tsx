@@ -24,6 +24,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { mainSessionId } from '@miorin/dsh-session-list/catalog'
 import { isRelevantFrameMutation, useCollapsedAnchor } from '@miorin/dsh-sidebar-anchors'
 import {
   ALL_STATUS_GROUPS,
@@ -39,7 +40,7 @@ import {
 import { LABELS, NS } from './labels'
 import { StatusPopover } from './popover'
 import { StatusSettings } from './settings'
-import { findCurrentSessionId, resolveWorkspaceName, summarizeSessions, toMillis, type SessionStatusSnapshot } from './status-model'
+import { resolveWorkspaceName, summarizeSessions, toMillis, type SessionStatusSnapshot } from './status-model'
 import { PLUGIN_CSS } from './styles'
 import { createSwitcherAvailability, findSwitcherEntry, openSwitcherSessions, SWITCHER_OVERLAY_ID } from './switcher-bridge'
 import { createWatchedSource, type WatchedSummary } from './watched-bridge'
@@ -139,7 +140,7 @@ function CollapsedStatusOverlay({
     [sessions, statuses, workspaces, defaultWorkspaceName, display.enabled, watchedIds],
   )
 
-  const currentSessionId = useMemo(() => findCurrentSessionId(sessions?.byId), [sessions])
+  const currentSessionId = useMemo(() => mainSessionId(sessions?.byId), [sessions])
   const chips = display.order.filter(group => display.enabled[group] && summary.counts[group] > 0)
   const watchedChip = summary.watched.length > 0 ? watched : undefined
   const active = watchedChip !== undefined || chips.length > 0
@@ -311,10 +312,10 @@ export const __test = {
   createDisplayPreferences,
   createSwitcherAvailability,
   createUseSwitcherPreference,
-  findCurrentSessionId,
   findSwitcherEntry,
   isDefaultDisplayPreferences,
   isRelevantFrameMutation,
+  mainSessionId,
   moveStatusGroup,
   normalizeDisplayPreferences,
   openSwitcherSessions,

@@ -23,6 +23,8 @@
 每个 ID 在其中只有一条记录，包括未列入 `ids` 的会话。
 `@miorin/dsh-session-list/catalog` 的 `hasSessionRow` 排除缺失记录、侧边会话和子代理。
 状态条另行排除归档会话。空白会话仍可按状态或置顶计数，但不计入常驻。
+弹窗通过同一模块的 `mainSessionId` 读取主视图实际打开的会话。
+查看子代理时，弹窗不会将其父会话标为当前会话。
 
 `@miorin/dsh-session-list/attention` 的 `sessionActivity` 提供等待类型、运行状态、活跃子代理数和未读标记。
 运行状态包含子代理活动，实时状态优先于目录值，缺少实时状态时回退到目录。
@@ -39,7 +41,7 @@
 ## 构建与校验
 
 按[源码构建步骤](../README.zh.md#从源码构建)准备依赖。
-构建只内联共享库的两个判定函数，随包保留 [共享库许可证](../LICENSE.dsh-session-list)。
+构建只内联用到的共享函数，随包保留 [共享库许可证](../LICENSE.dsh-session-list)。
 当前参考 `@deepseek-ai/dsh-client-ui-workspace` `0.3.0-rc.4`。
 升级时核对 `src/client/tree.ts` 的会话筛选与活动判定，以及 `src/client/rows/Rows.tsx` 中 `sessionStatuses` 的优先级。
 

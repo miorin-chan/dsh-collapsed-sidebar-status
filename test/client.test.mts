@@ -173,8 +173,8 @@ const {
   DISPLAY_PREFS_STORAGE_KEY,
   createDisplayPreferences,
   createUseSwitcherPreference,
-  findCurrentSessionId,
   isDefaultDisplayPreferences,
+  mainSessionId,
   moveStatusGroup,
   normalizeDisplayPreferences,
   openSwitcherSessions,
@@ -200,8 +200,8 @@ const {
     setEnabled: (next: boolean) => boolean
     sync: () => void
   }
-  findCurrentSessionId: (byId: Record<string, { id: string; retainedBy?: { mainView?: number } }> | undefined) => string | undefined
   isDefaultDisplayPreferences: (prefs: DisplayPreferences) => boolean
+  mainSessionId: (byId: Record<string, { id: string; retainedBy?: { mainView?: number } } | undefined> | undefined) => string | undefined
   moveStatusGroup: (order: readonly StatusGroup[], from: number, to: number) => readonly StatusGroup[]
   normalizeDisplayPreferences: (raw: unknown) => DisplayPreferences
   openSwitcherSessions: (ctx: FakeContext) => boolean
@@ -356,7 +356,15 @@ test('summarizeSessions includes pinned sessions, respects precedence & toggles,
   assert.equal(resolveWorkspaceName({ title: 'default-workspace', path: '/a/default-workspace' }, '默认工作区'), '默认工作区')
   assert.equal(resolveWorkspaceName({ title: 'custom', path: '/a/b' }, '默认工作区'), 'custom')
   assert.equal(resolveWorkspaceName({ title: '', path: '/a/repo-name' }, '默认工作区'), 'repo-name')
-  assert.equal(findCurrentSessionId({ a: { id: 'a', retainedBy: { mainView: 0 } }, b: { id: 'b', retainedBy: { mainView: 1 } } }), 'b')
+})
+
+test('the rail tracks the actual main session even when a child is open', () => {
+  assert.equal(mainSessionId({ a: { id: 'a', retainedBy: { mainView: 0 } }, b: { id: 'b', retainedBy: { mainView: 1 } } }), 'b')
+  assert.equal(mainSessionId(undefined), undefined)
+  const byId = { missing: undefined, parent: { id: 'parent' } }
+  assert.equal(mainSessionId(byId), undefined)
+  const child = { id: 'child', origin: 'subagent', parentId: 'parent', retainedBy: { mainView: 1 } }
+  assert.equal(mainSessionId({ ...byId, child }), 'child')
 })
 
 test('the rail counts each eligible catalog row once and keeps watched order independent of status and pin order', () => {
