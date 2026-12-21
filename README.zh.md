@@ -32,11 +32,11 @@ pnpm install --frozen-lockfile
 **快速跳转浮窗**
 
 <picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-dark.png"> <img
-width="275" alt="状态与置顶会话浮窗中的一条置顶对话" src="docs/assets/screenshots/main-light.png"> </picture>
+width="563" alt="状态与置顶会话浮窗中的一条置顶对话" src="docs/assets/screenshots/main-light.png"> </picture>
 
 **状态计数**
 
 <picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/entry-dark.png">
-<img width="42" alt="合起侧栏标题栏右侧的置顶会话计数" src="docs/assets/screenshots/entry-light.png"> </picture>
+<img width="47" alt="合起侧栏标题栏右侧的置顶会话计数" src="docs/assets/screenshots/entry-light.png"> </picture>
 
 [项目文档](docs/README.md)
