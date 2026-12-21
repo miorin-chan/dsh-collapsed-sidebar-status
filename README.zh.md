@@ -9,7 +9,6 @@
 - 活跃会话下直接挂载到 `conversation.session.header.utilities`，
   空白 Hero 页通过 `@miorin/dsh-sidebar-anchors` 渲染到右上角按钮最左侧，无可显示计数时自动隐藏。
 
-适用于 DeepSeek Harness `>=0.3.0-alpha.1 <0.3.1-0`。
 可独立安装 `@miorin/dsh-collapsed-sidebar-status`、通过 **模块模块化改良计划**（`@miorin/dsh-atlas-atlas`）按需启用，
 或从 **插件 → 添加插件** 选择构建好的插件目录。
 

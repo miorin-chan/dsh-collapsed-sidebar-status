@@ -11,7 +11,6 @@ and opens a centered quick-jump dialog on click.
   falls back to the blank Hero header corner via `@miorin/dsh-sidebar-anchors`,
   and hides when no enabled count is non-zero.
 
-Requires DeepSeek Harness `>=0.3.0-alpha.1 <0.3.1-0`.
 Install `@miorin/dsh-collapsed-sidebar-status` on its own, enable it
 from **Atlas Modular Improvement Plan** (`@miorin/dsh-atlas-atlas`), or select the built plugin directory
 in **Plugins → Add plugin**.
