@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 — 2026-12-21
+
+- Moved the collapsed-sidebar status badge to the leftmost group on the right side
+  of the conversation header (`conversation.session.header.utilities`, with blank Hero header fallback),
+  freeing the left header title area.
+- Replaced the anchored status popover with a centered host `Modal` coordinated by `@miorin/dsh-global-overlay`,
+  supporting session jump, in-place unpin, and mutual exclusion with other managed dialogs.
+- Removed cross-plugin watched-session and workspace-switcher bridges so collapsed status stays fully independent;
+  exposed the native plugin switch to Atlas (`atlas/settings.json`).
+- Refreshed light and dark documentation screenshots for the right-header badge and centered dialog.
+
 ## 0.1.3 — 2026-12-15
 
 - Support the DSH 0.3.0 release line.
