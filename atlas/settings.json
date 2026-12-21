@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "owner": "@miorin/dsh-collapsed-sidebar-status",
+  "items": [
+    {
+      "id": "enabled",
+      "control": "switch",
+      "title": {
+        "de": "Status bei eingeklappter Seitenleiste",
+        "en": "Collapsed sidebar status",
+        "es": "Estado con barra lateral plegada",
+        "fr": "État de la barre latérale repliée",
+        "ja": "折りたたみ時のセッション状態",
+        "pt": "Status na barra lateral recolhida",
+        "ru": "Статус при свёрнутой боковой панели",
+        "zh": "合起侧栏会话状态"
+      },
+      "options": [
+        {
+          "id": "on",
+          "label": {
+            "de": "Ein",
+            "en": "On",
+            "es": "Activado",
+            "fr": "Activé",
+            "ja": "オン",
+            "pt": "Ativado",
+            "ru": "Вкл.",
+            "zh": "开启"
+          },
+          "target": { "enabled": true }
+        },
+        {
+          "id": "off",
+          "label": {
+            "de": "Aus",
+            "en": "Off",
+            "es": "Desactivado",
+            "fr": "Désactivé",
+            "ja": "オフ",
+            "pt": "Desativado",
+            "ru": "Выкл.",
+            "zh": "关闭"
+          },
+          "target": { "enabled": false }
+        }
+      ]
+    }
+  ]
+}
