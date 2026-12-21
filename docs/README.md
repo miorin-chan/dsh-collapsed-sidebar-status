@@ -32,8 +32,8 @@
 
 ## 构建与校验
 
-按[源码构建步骤](../README.zh.md#从源码构建)准备依赖。构建只内联用到的共享函数，
-随包保留 [共享库许可证](../LICENSE.dsh-session-list) 与 [浮层许可证](../LICENSE.dsh-global-overlay)。
+按[源码构建步骤](../README.zh.md#从源码构建)准备依赖。
+构建只内联用到的共享函数，第三方开源署名见 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)。
 当前参考宿主的 `@deepseek-ai/dsh-client-ui-workspace` 实现。
 升级时核对 `src/client/tree.ts` 的会话筛选与活动判定，以及 `src/client/rows/Rows.tsx` 中 `sessionStatuses` 的优先级。
 

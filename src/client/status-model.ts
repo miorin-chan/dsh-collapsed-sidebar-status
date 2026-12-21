@@ -3,7 +3,7 @@
  *
  * Status precedence follows `@deepseek-ai/dsh-client-ui-workspace` 0.3.0-rc.4 (`src/client/rows/Rows.tsx`,
  * `sessionStatuses`). Copyright (c) 2026 DeepSeek. MIT License, see
- * ../../LICENSE.deepseek-harness.
+ * ../../THIRD-PARTY-NOTICES.md.
  */
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
