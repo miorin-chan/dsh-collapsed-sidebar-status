@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Estado con barra lateral plegada",
-    "description": "Muestra junto al botón de expandir los contadores de sesiones en ejecución, en espera, completadas y fijadas, con orden configurable.",
+    "description": "Muestra al inicio de los botones derechos del encabezado los contadores de sesiones en ejecución, en espera, completadas y fijadas, con diálogo centrado de acceso rápido.",
     "detail": "docs/DETAIL.es.md"
   }
 }

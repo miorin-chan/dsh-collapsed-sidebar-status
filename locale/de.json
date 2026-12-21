@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Status bei eingeklappter Seitenleiste",
-    "description": "Zeigt bei eingeklappter Seitenleiste neben dem Einblende-Button die Anzahl laufender, wartender, abgeschlossener und angehefteter Sitzungen samt Sortierung.",
+    "description": "Zeigt bei eingeklappter Seitenleiste links neben den rechten Kopfzeilen-Schaltflächen die Anzahl laufender, wartender, abgeschlossener und angehefteter Sitzungen mit zentriertem Dialog.",
     "detail": "docs/DETAIL.de.md"
   }
 }

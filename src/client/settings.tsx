@@ -1,17 +1,14 @@
 import {
   Button,
-  IconPanelLeftOutlineRegular,
   IconPinFillRegular,
   IconRefreshOutlineRegular,
-  IconSearchOutlineMedium,
   IconTrashOutlineRegular,
   StateDot,
-  Switch,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { KnobItem, KnobRow, KnobsPanel } from '@miorin/dsh-plugin-knobs-ui'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { KnobItem, KnobsPanel } from '@miorin/dsh-plugin-knobs-ui'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
 import {
@@ -20,13 +17,10 @@ import {
   type StatusGroup,
 } from './display-preferences'
 import type { NS } from './labels'
-import { PLUGIN_CSS, SETTINGS_CSS } from './styles'
-import type { UseSwitcherPreference } from './use-switcher'
+import { PILL_CSS, SETTINGS_CSS } from './styles'
 
 type ConfigProps = PropsRuntime<'plugins.bundle.config'> & PropsLocale<typeof NS> & {
   readonly displayPreferences: DisplayPreferencesStore
-  readonly useSwitcherPreference: UseSwitcherPreference
-  readonly switcherAvailable: HostObservable<boolean>
 }
 
 const PREVIEW_SAMPLE_COUNTS: Readonly<Record<StatusGroup, number>> = {
@@ -58,12 +52,8 @@ export function StatusSettings({
   view,
   t,
   displayPreferences,
-  useSwitcherPreference,
-  switcherAvailable,
 }: ConfigProps): ReactNode {
   const display = useSyncExternalStore(displayPreferences.subscribe, displayPreferences.getSnapshot)
-  const useSwitcher = useSyncExternalStore(useSwitcherPreference.subscribe, useSwitcherPreference.getSnapshot)
-  const hasSwitcher = useSyncExternalStore<boolean>(switcherAvailable.subscribe, switcherAvailable.getSnapshot)
 
   const draggedGroup = useRef<StatusGroup | null>(null)
   const [draggingGroup, setDraggingGroup] = useState<StatusGroup | null>(null)
@@ -169,7 +159,6 @@ export function StatusSettings({
 
   const draggingActive = draggingGroup !== null && display.enabled[draggingGroup]
   const draggingHidden = draggingGroup !== null && !display.enabled[draggingGroup]
-  const switcherLabel = t('setting.useSwitcher.label')
 
   return (
     <KnobsPanel
@@ -177,7 +166,7 @@ export function StatusSettings({
       heading={t('setting.section.title')}
       className="dsh-css-settings-root"
       data-dsh-collapsed-sidebar-status-settings=""
-      styles={PLUGIN_CSS + SETTINGS_CSS}
+      styles={PILL_CSS + SETTINGS_CSS}
     >
       <KnobItem>
         <div className="knobs-row dsh-css-preview-bar" data-dsh-css-preview="">
@@ -186,10 +175,6 @@ export function StatusSettings({
               <span className="dsh-css-preview-label">{t('setting.preview.label')}</span>
             </Tooltip>
             <div className="dsh-css-preview-chrome">
-              <span className="dsh-css-preview-opener" aria-hidden="true">
-                <IconPanelLeftOutlineRegular size={14} />
-              </span>
-
               <div
                 className="dsh-css-pill dsh-css-preview-dock"
                 data-dsh-css-preview-pill=""
@@ -320,23 +305,6 @@ export function StatusSettings({
           </div>
         </div>
       </KnobItem>
-
-      {hasSwitcher && (
-        <KnobRow
-          data-dsh-css-switcher-setting=""
-          icon={<IconSearchOutlineMedium size={16} />}
-          title={switcherLabel}
-          onTitleClick={() => { useSwitcherPreference.setEnabled(!useSwitcher) }}
-          description={t('setting.useSwitcher.description')}
-          control={(
-            <Switch
-              checked={useSwitcher}
-              onChange={next => { useSwitcherPreference.setEnabled(next) }}
-              label={switcherLabel}
-            />
-          )}
-        />
-      )}
     </KnobsPanel>
   )
 }

@@ -16,24 +16,19 @@ export type { StatusGroup, WaitingKind }
 export type SessionStatusSnapshot = AttentionContext['statuses']
 export type SessionCatalogInput = AttentionContext['list']
 
-export interface SessionRow {
+export interface SalientSession {
   readonly id: SessionId
   readonly title: string
   readonly blank: boolean
   readonly updatedAt: number
-  readonly group?: StatusGroup
+  readonly group: StatusGroup
   readonly waitingKind?: WaitingKind
   readonly runningSubagentCount: number
   readonly pinned: boolean
   readonly workspaceName?: string
 }
 
-export interface SalientSession extends SessionRow {
-  readonly group: StatusGroup
-}
-
 export interface StatusSummary {
-  readonly watched: readonly SessionRow[]
   readonly waiting: readonly SalientSession[]
   readonly running: readonly SalientSession[]
   readonly completed: readonly SalientSession[]
@@ -97,12 +92,9 @@ export function summarizeSessions(
   workspaces: WorkspaceCatalogInput | undefined,
   options: {
     readonly defaultWorkspaceName: string
-    readonly watchedIds?: readonly SessionId[]
     readonly enabled?: Readonly<Record<StatusGroup, boolean>>
   },
 ): StatusSummary {
-  const watchedIds = new Set(options.watchedIds)
-  const watchedRows = new Map<SessionId, SessionRow>()
   const waiting: SalientSession[] = []
   const running: SalientSession[] = []
   const completed: SalientSession[] = []
@@ -110,19 +102,12 @@ export function summarizeSessions(
   const enabled = options.enabled ?? DEFAULT_DISPLAY_PREFERENCES.enabled
 
   if (catalog === undefined || catalog.byId === undefined) {
-    const byGroup: Readonly<Record<StatusGroup, readonly SalientSession[]>> = {
-      waiting,
-      running,
-      completed,
-      pinned,
-    }
     return {
-      watched: [],
       waiting,
       running,
       completed,
       pinned,
-      byGroup,
+      byGroup: { waiting, running, completed, pinned },
       counts: { waiting: 0, running: 0, completed: 0, pinned: 0, total: 0 },
     }
   }
@@ -161,24 +146,20 @@ export function summarizeSessions(
     } else if (enabled.pinned && isPinned) {
       group = 'pinned'
     }
-    const isWatched = watchedIds.has(session.id) && !session.blank
-    if (group === undefined && !isWatched) continue
+    if (group === undefined) continue
 
-    const row: SessionRow = {
+    const item: SalientSession = {
       id: session.id,
       title: typeof session.title === 'string' ? session.title : '',
       blank: Boolean(session.blank),
       updatedAt: toMillis(session.updatedAt),
-      ...(group !== undefined ? { group } : {}),
+      group,
       ...(waitingKind !== undefined ? { waitingKind } : {}),
       runningSubagentCount: activity.runningSubagentCount,
       pinned: isPinned,
       ...(workspaceBySession.has(session.id) ? { workspaceName: workspaceBySession.get(session.id) } : {}),
     }
 
-    if (isWatched) watchedRows.set(session.id, row)
-    if (group === undefined) continue
-    const item = { ...row, group }
     if (group === 'waiting') waiting.push(item)
     else if (group === 'running') running.push(item)
     else if (group === 'completed') completed.push(item)
@@ -195,24 +176,12 @@ export function summarizeSessions(
     return compareSalient(left, right)
   })
 
-  const byGroup: Readonly<Record<StatusGroup, readonly SalientSession[]>> = {
-    waiting,
-    running,
-    completed,
-    pinned,
-  }
-
-  const watched = [...watchedIds].flatMap(id => {
-    const row = watchedRows.get(id)
-    return row === undefined ? [] : [row]
-  })
   return {
-    watched,
     waiting,
     running,
     completed,
     pinned,
-    byGroup,
+    byGroup: { waiting, running, completed, pinned },
     counts: {
       waiting: waiting.length,
       running: running.length,

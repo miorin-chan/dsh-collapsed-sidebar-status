@@ -1,5 +1,5 @@
 /** Client-local display order and visibility preferences for collapsed-sidebar status items. */
-import type { StorageLike } from './use-switcher'
+export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
 export const DISPLAY_PREFS_STORAGE_KEY = 'dsh.collapsed-sidebar-status.display.v1'
 

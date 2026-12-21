@@ -1,30 +1,4 @@
-export const PLUGIN_CSS = `
-[data-dsh-collapsed-sidebar-status-mount] {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  margin-inline-start: 4px;
-  -webkit-app-region: no-drag;
-}
-
-[data-dsh-collapsed-sidebar-status-windows] {
-  position: fixed;
-  top: calc((var(--dsh-windows-titlebar-height, 38px) - 28px) / 2);
-  left: 84px;
-  z-index: 30;
-  display: inline-flex;
-  align-items: center;
-  -webkit-app-region: no-drag;
-}
-
-[data-dsh-collapsed-sidebar-status-rail] {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  margin-top: 8px;
-  flex: none;
-}
-
+export const PILL_CSS = `
 .dsh-css-pill {
   display: inline-flex;
   align-items: center;
@@ -42,21 +16,12 @@ export const PLUGIN_CSS = `
   line-height: 1;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  -webkit-app-region: no-drag;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-
-.dsh-css-pill[data-layout='rail'] {
-  flex-direction: column;
-  width: 36px;
-  height: auto;
-  padding: 7px 4px;
-  gap: 5px;
-  border-radius: var(--dsw-radius-md, 8px);
 }
 
 .dsh-css-pill[data-open='true'] {
   background: var(--dsw-alias-interactive-bg-hover);
-  border-color: transparent;
   color: var(--dsw-alias-label-primary);
 }
 
@@ -91,52 +56,54 @@ export const PLUGIN_CSS = `
   color: var(--dsw-alias-label-tertiary);
 }
 
-.dsh-css-popover {
-  position: fixed;
-  z-index: 1100;
-  width: min(320px, calc(100vw - 24px));
-  max-height: min(440px, calc(100vh - 24px));
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  padding: 6px;
-  border: 0.5px solid var(--dsw-alias-border-l1);
-  box-shadow: var(--dsw-elevation-prominent);
+@media (prefers-reduced-motion: reduce) {
+  .dsh-css-pill { transition: none; }
+}
+`
+
+export const DIALOG_CSS = `
+.dsh-css-dialog {
+  flex: none;
+  gap: 0;
+  width: min(680px, 100%);
+  block-size: min(520px, 100%);
+  padding: 0;
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
 }
 
-.dsh-css-popover-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 8px 6px;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
-  margin-bottom: 4px;
-  flex: none;
+.dsh-css-dialog-content {
+  flex: 1;
+  min-block-size: 0;
 }
 
-.dsh-css-popover-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.dsh-css-popover-total {
-  font-size: 11px;
-  color: var(--dsw-alias-label-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.dsh-css-popover-scroll {
+.dsh-css-dialog-body {
+  flex: 1;
+  min-block-size: 0;
+  padding: 8px 16px 16px;
+  border-block-start: 0.5px solid var(--dsw-alias-border-l3);
   overflow-y: auto;
-  min-height: 0;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.dsh-css-dialog-body:focus-visible {
+  outline: var(--dsw-focus-ring-width, 1px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.dsh-css-dialog > :last-child:not(.dsh-css-dialog-content) {
+  padding: 12px 24px 16px;
+  border-block-start: 0.5px solid var(--dsw-alias-border-l3);
+}
+
+.dsh-css-dialog-count {
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .dsh-css-group {
@@ -146,8 +113,8 @@ export const PLUGIN_CSS = `
 }
 
 .dsh-css-group + .dsh-css-group {
-  margin-top: 4px;
-  padding-top: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 0.5px solid var(--dsw-alias-border-l3);
 }
 
@@ -172,7 +139,7 @@ export const PLUGIN_CSS = `
   width: 100%;
   box-sizing: border-box;
   padding: 0 4px;
-  border-radius: var(--dsw-radius-sm, 6px);
+  border-radius: var(--dsw-radius-md, 9px);
 }
 
 .dsh-css-row-item[data-current='true'] {
@@ -188,13 +155,13 @@ export const PLUGIN_CSS = `
 .dsh-css-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   box-sizing: border-box;
-  padding: 6px 4px 6px 0;
+  padding: 6px 4px;
   border: none;
-  border-radius: var(--dsw-radius-sm, 6px);
+  border-radius: var(--dsw-radius-md, 9px);
   background: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
@@ -291,18 +258,23 @@ export const PLUGIN_CSS = `
   color: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warn-primary));
 }
 
-.dsh-css-popover-empty {
-  padding: 16px 8px;
-  text-align: center;
-  font-size: 12px;
+.dsh-css-dialog-empty {
+  margin: 0;
+  padding: 12px 8px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--dsw-alias-label-tertiary);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dsh-css-pill,
-  .dsh-css-unpin-btn {
-    transition: none;
+@media (max-width: 640px) {
+  .dsh-css-dialog {
+    width: 100%;
+    block-size: 100%;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-css-unpin-btn { transition: none; }
 }
 `
 
@@ -334,20 +306,6 @@ export const SETTINGS_CSS = `
   gap: 4px;
   min-width: 0;
   flex-wrap: wrap;
-}
-
-.dsh-css-preview-opener {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  box-sizing: border-box;
-  border-radius: var(--dsw-radius-sm, 8px);
-  color: var(--dsw-alias-label-secondary);
-  background: transparent;
-  border: none;
-  flex: none;
 }
 
 .dsh-css-preview-dock {
