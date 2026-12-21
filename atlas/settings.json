@@ -5,6 +5,8 @@
     {
       "id": "enabled",
       "control": "switch",
+      "group": "@miorin/dsh-atlas-profile#notify",
+      "keywords": {"zh":["计数","分组列表"]},
       "title": {
         "de": "Status bei eingeklappter Seitenleiste",
         "en": "Collapsed sidebar status",
