@@ -12,9 +12,9 @@ and opens a grouped quick-jump popover on click.
   and hides when no enabled count is non-zero.
 
 Requires DeepSeek Harness `>=0.3.0-alpha.1 <0.3.1-0`.
-Enable **Collapsed sidebar status** in **List Modular Improvement Plan** (`@miorin/dsh-atlas-list`),
-or select the built plugin directory in **Plugins → Add plugin**.
-Use one installation at a time.
+Install `@miorin/dsh-collapsed-sidebar-status` on its own, enable it
+from **Atlas Modular Improvement Plan** (`@miorin/dsh-atlas-atlas`), or select the built plugin directory
+in **Plugins → Add plugin**.
 
 ## Building from source
 
