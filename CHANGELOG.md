@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 — 2026-12-22
 
 - Noted on the detail page that these settings are saved only in the current browser or desktop app.
+- Declare Atlas settings group and search keywords, shorten the plugin detail page, and align localized copy.
 
 ## 0.2.0 — 2026-12-21
 
