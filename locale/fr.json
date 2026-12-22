@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "État de la barre latérale repliée",
-    "description": "Affiche à gauche des boutons de droite de l'en-tête les compteurs des sessions en cours, en attente, terminées et épinglées, avec une boîte de dialogue centrée.",
-    "detail": "docs/DETAIL.fr.md"
+    "description": "Quand la barre latérale gauche est repliée, affiche dans l’en-tête le nombre de sessions en cours, en attente, terminées et épinglées. Cliquez sur un nombre pour ouvrir une session."
   }
 }

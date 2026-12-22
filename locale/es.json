@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "Estado con barra lateral plegada",
-    "description": "Muestra al inicio de los botones derechos del encabezado los contadores de sesiones en ejecución, en espera, completadas y fijadas, con diálogo centrado de acceso rápido.",
-    "detail": "docs/DETAIL.es.md"
+    "description": "Con la barra lateral izquierda contraída, muestra en la cabecera cuántas sesiones están en curso, pendientes, completadas y fijadas. Haga clic en un número para ir a una sesión."
   }
 }

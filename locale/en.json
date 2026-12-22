@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Collapsed sidebar status",
-    "description": "Show running, waiting, completed, and pinned session counts in the right conversation header when the sidebar is collapsed, with a centered quick-jump dialog.",
-    "detail": "docs/DETAIL.en.md"
+    "description": "When the left sidebar is collapsed, shows counts of running, waiting, completed and pinned sessions in the header. Click a count to jump to a session.",
+    "detail": "docs/DETAIL.md"
   }
 }
