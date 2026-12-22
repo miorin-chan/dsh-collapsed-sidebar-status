@@ -5,12 +5,11 @@
 左侧栏合起时在标题栏右侧按钮最左侧显示非零会话状态与置顶计数（需要处理、运行中、已完成、
 置顶对话），点击后打开居中浮窗并快速跳转到对应会话。
 
-- 在插件或聚合包详情页的预览条中拖动芯片可调整顺序，拖入废纸篓可隐藏对应分组。
+- 在插件详情页的预览条中拖动芯片可调整顺序，拖入废纸篓可隐藏对应分组。
 - 活跃会话下直接挂载到 `conversation.session.header.utilities`，
   空白 Hero 页通过 `@miorin/dsh-sidebar-anchors` 渲染到右上角按钮最左侧，无可显示计数时自动隐藏。
 
-可独立安装 `@miorin/dsh-collapsed-sidebar-status`、通过 **模块模块化改良计划**（`@miorin/dsh-atlas-atlas`）按需启用，
-或从 **插件 → 添加插件** 选择构建好的插件目录。
+可直接安装 `@miorin/dsh-collapsed-sidebar-status`，或从 **插件 → 添加插件** 选择构建好的插件目录。
 
 ## 从源码构建
 

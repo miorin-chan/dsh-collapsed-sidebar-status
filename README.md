@@ -11,9 +11,7 @@ and opens a centered quick-jump dialog on click.
   falls back to the blank Hero header corner via `@miorin/dsh-sidebar-anchors`,
   and hides when no enabled count is non-zero.
 
-Install `@miorin/dsh-collapsed-sidebar-status` on its own, enable it
-from **Atlas Modular Improvement Plan** (`@miorin/dsh-atlas-atlas`), or select the built plugin directory
-in **Plugins → Add plugin**.
+Install `@miorin/dsh-collapsed-sidebar-status`, or select the built plugin directory in **Plugins → Add plugin**.
 
 ## Building from source
 
