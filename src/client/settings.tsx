@@ -164,6 +164,7 @@ export function StatusSettings({
     <KnobsPanel
       scope="@miorin/dsh-collapsed-sidebar-status"
       heading={t('setting.section.title')}
+      note={t('localOnly')}
       className="dsh-css-settings-root"
       data-dsh-collapsed-sidebar-status-settings=""
       styles={PILL_CSS + SETTINGS_CSS}

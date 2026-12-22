@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Noted on the detail page that these settings are saved only in the current browser or desktop app.
+
 ## 0.2.0 — 2026-12-21
 
 - Moved the collapsed-sidebar status badge to the leftmost group on the right side

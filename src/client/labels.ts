@@ -1,9 +1,10 @@
 import type { BuiltInLocaleId, LocaleId } from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
+import { withKnobsLabels } from '@miorin/dsh-plugin-knobs-ui'
 
 export const NS = 'dsh-collapsed-sidebar-status' as const
 
-export const LABELS = {
+export const LABELS = withKnobsLabels({
   en: {
     summary: 'Collapsed sidebar status',
     'group.waiting': 'Needs attention',
@@ -308,7 +309,7 @@ export const LABELS = {
     'time.months': '{n}мес',
     'time.years': '{n}г',
   },
-} as const satisfies Record<BuiltInLocaleId, Record<string, string>> & Record<LocaleId, Record<string, string>>
+} as const satisfies Record<BuiltInLocaleId, Record<string, string>> & Record<LocaleId, Record<string, string>>)
 
 export type LabelKey = keyof typeof LABELS.en
 
