@@ -139,6 +139,7 @@ function StatusPill({
           type="button"
           className="dsh-css-pill"
           data-dsh-collapsed-sidebar-status-pill=""
+          data-atlas-landmark="collapsed-sidebar-status"
           data-open={open || undefined}
           aria-label={ariaLabel}
           aria-expanded={open}

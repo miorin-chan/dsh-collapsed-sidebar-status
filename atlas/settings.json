@@ -5,7 +5,31 @@
     {
       "id": "enabled",
       "control": "switch",
-      "group": "@miorin/dsh-atlas-profile#notify",
+      "group": "@miorin/dsh-atlas-profile#activity",
+      "surface": ["titlebar"],
+      "landmark": {
+        "anchor": "collapsed-sidebar-status",
+        "text": {
+          "de": "Klappen Sie die linke Seitenleiste ein, um die Sitzungszahlen nach Status in der Titelleiste zu sehen.",
+          "en": "Collapse the left sidebar to see running, waiting and completed session counts in the title bar.",
+          "es": "Contraiga la barra lateral izquierda para ver el recuento de sesiones por estado en la barra de título.",
+          "fr": "Repliez le volet gauche pour afficher dans la barre de titre le nombre de sessions par état.",
+          "ja": "左サイドバーを折りたたむと、タイトルバーに状態別のセッション数が表示されます。",
+          "pt": "Recolha a barra lateral esquerda para ver na barra de título as contagens de sessões por status.",
+          "ru": "Сверните левую боковую панель, чтобы видеть в заголовке число сеансов по статусам.",
+          "zh": "收起左侧栏后，标题栏左侧会出现运行中、待处理和已完成会话计数。"
+        },
+        "when": {
+          "de": "Sichtbar bei eingeklappter Seitenleiste",
+          "en": "Visible when the left sidebar is collapsed",
+          "es": "Visible con la barra lateral contraída",
+          "fr": "Visible quand le volet gauche est replié",
+          "ja": "左サイドバーを折りたたむと表示",
+          "pt": "Visível com a barra lateral recolhida",
+          "ru": "Видно при свёрнутой левой панели",
+          "zh": "收起左侧栏后可见"
+        }
+      },
       "keywords": {"zh":["计数","分组列表"]},
       "title": {
         "de": "Status bei eingeklappter Seitenleiste",
