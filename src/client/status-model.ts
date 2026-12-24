@@ -129,7 +129,7 @@ export function summarizeSessions(
 
   const statusMap: SessionStatusSnapshot = statuses ?? new Map()
   // Each group defines its own order. byId already holds every row once, including rows absent from ids.
-  for (const session of Object.values<SessionSummary>(catalog.byId)) {
+  for (const session of Object.values(catalog.byId)) {
     if (!hasSessionRow(session) || archived.has(session.id)) continue
 
     const activity = sessionActivity(session.id, catalog, statusMap)
