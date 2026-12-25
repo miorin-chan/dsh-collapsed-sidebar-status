@@ -39,4 +39,4 @@
 
 在插件目录运行 `npm test` 和 `npm run check`，后者需要 `DSH_INSTALL_DIR` 和 `DSH_NODE_EXECUTABLE`。
 从工作区根目录运行 `node tools/new-dsh-plugin/cli.mts --check plugins/dsh-collapsed-sidebar-status`。
-开发约定见 [AGENTS.md](../AGENTS.md) 与 [AGENTS.local.md](../AGENTS.local.md)。
+开发约定见 [AGENTS.md](../AGENTS.md)。
