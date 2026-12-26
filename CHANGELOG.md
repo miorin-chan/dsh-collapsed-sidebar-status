@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2 — 2026-12-26
+
+- Support the DSH 0.4.0 release line (including branded session ID record keys).
+- Declare Atlas surface and landmark anchor metadata.
+
 ## 0.2.1 — 2026-12-22
 
 - Noted on the detail page that these settings are saved only in the current browser or desktop app.
