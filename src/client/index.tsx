@@ -20,6 +20,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { HostObservable, InjectFace, PropsLocale, PropsRuntime, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { resolveLocalStorage, watchStorageKeys } from '@miorin/dsh-client-preferences/storage'
 import { OverlayOutlet, getOverlayManager, useOverlayOpen, type OverlayHandle } from '@miorin/dsh-global-overlay'
 import { mainSessionId } from '@miorin/dsh-session-list/catalog'
 import { useBlankHeaderAnchor, useSidebarCollapsed } from '@miorin/dsh-sidebar-anchors'
@@ -78,14 +79,6 @@ const DOT_STATE_BY_GROUP: Readonly<Partial<Record<StatusGroup, { readonly dot: S
   waiting: { dot: 'warning', dotSize: 10 },
   running: { dot: 'ongoing', dotSize: 11 },
   completed: { dot: 'done', dotSize: 10 },
-}
-
-function readableStorage(): Storage | undefined {
-  try {
-    return window.localStorage
-  } catch {
-    return undefined
-  }
 }
 
 function useLiveSummary(props: Pick<StatusSlotProps, 'useSessions' | 'useSessionStatus' | 'useWorkspaces' | 'useDisplayPreferences' | 'workspaceT'>) {
@@ -229,7 +222,7 @@ export const name = PACKAGE_NAME
 export const inject = ['slots', 'locale', 'uiWorkspace']
 
 export function apply(ctx: Context): void {
-  const storage = readableStorage()
+  const storage = resolveLocalStorage()
   const displayPreferences = createDisplayPreferences(storage)
   const workspaceT = ctx.locale.bind('workspace')
   const dialog = getOverlayManager().register(NS)
@@ -237,16 +230,10 @@ export function apply(ctx: Context): void {
   ctx.effect(() => () => { dialog.dispose() }, `${NS}: dialog`)
   ctx.effect(() => ctx.locale.register(NS, LABELS), `${NS}: locale`)
 
-  ctx.effect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === DISPLAY_PREFS_STORAGE_KEY || event.key === null) displayPreferences.sync()
-    }
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('storage', onStorage)
-      return () => { window.removeEventListener('storage', onStorage) }
-    }
-    return () => {}
-  }, `${NS}: storage sync`)
+  ctx.effect(
+    () => watchStorageKeys([DISPLAY_PREFS_STORAGE_KEY], () => displayPreferences.sync()),
+    `${NS}: storage sync`,
+  )
 
   const sharedInject = (): SharedInjected => ({
     dialog,

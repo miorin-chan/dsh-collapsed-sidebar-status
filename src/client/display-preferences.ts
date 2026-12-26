@@ -1,5 +1,7 @@
 /** Client-local display order and visibility preferences for collapsed-sidebar status items. */
-export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
+import { createJsonPreferencesStore, type PreferenceStorageLike } from '@miorin/dsh-client-preferences/storage'
+
+export type StorageLike = PreferenceStorageLike
 
 export const DISPLAY_PREFS_STORAGE_KEY = 'dsh.collapsed-sidebar-status.display.v1'
 
@@ -138,55 +140,33 @@ function samePreferences(left: DisplayPreferences, right: DisplayPreferences): b
 }
 
 export function createDisplayPreferences(storage: StorageLike | undefined) {
-  function read(): DisplayPreferences {
-    try {
-      const raw = storage?.getItem(DISPLAY_PREFS_STORAGE_KEY)
-      if (!raw) return DEFAULT_DISPLAY_PREFERENCES
-      return normalizeDisplayPreferences(JSON.parse(raw))
-    } catch {
-      return DEFAULT_DISPLAY_PREFERENCES
-    }
-  }
-
-  let current = read()
-  const listeners = new Set<() => void>()
-
-  function commit(next: DisplayPreferences, persist: boolean): boolean {
-    const normalized = normalizeDisplayPreferences(next)
-    let persisted = true
-    if (persist) {
-      try {
-        storage?.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(normalized))
-      } catch {
-        persisted = false
-      }
-    }
-    if (!samePreferences(current, normalized)) {
-      current = normalized
-      for (const listener of [...listeners]) listener()
-    }
-    return persisted
-  }
+  const store = createJsonPreferencesStore<DisplayPreferences>({
+    key: DISPLAY_PREFS_STORAGE_KEY,
+    normalize: normalizeDisplayPreferences,
+    equals: samePreferences,
+    storage: storage ?? null,
+    onWriteFailure: 'temporary',
+    listenStorage: false,
+  })
 
   return {
-    getSnapshot: () => current,
-    subscribe(listener: () => void) {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
-    },
+    getSnapshot: store.getSnapshot,
+    subscribe: store.subscribe,
     setEnabled(group: StatusGroup, next: boolean): boolean {
-      return commit({
+      const current = store.getSnapshot()
+      return store.update({
         order: current.order,
         enabled: { ...current.enabled, [group]: next },
-      }, true)
+      })
     },
     move(fromIndex: number, toIndex: number): boolean {
-      const nextOrder = moveStatusGroup(current.order, fromIndex, toIndex)
-      if (nextOrder === current.order) return true
-      return commit({ order: nextOrder, enabled: current.enabled }, true)
+      const currentOrder = store.getSnapshot().order
+      const nextOrder = moveStatusGroup(currentOrder, fromIndex, toIndex)
+      if (nextOrder === currentOrder) return true
+      return store.update({ order: nextOrder })
     },
     reorder(nextOrder: readonly StatusGroup[]): boolean {
-      return commit({ order: nextOrder, enabled: current.enabled }, true)
+      return store.update({ order: nextOrder })
     },
     place(
       group: StatusGroup,
@@ -194,14 +174,12 @@ export function createDisplayPreferences(storage: StorageLike | undefined) {
       targetGroup?: StatusGroup,
       edge: 'before' | 'after' = 'after',
     ): boolean {
-      return commit(placeStatusGroup(current, group, enabled, targetGroup, edge), true)
+      return store.set(placeStatusGroup(store.getSnapshot(), group, enabled, targetGroup, edge))
     },
     reset(): boolean {
-      return commit(DEFAULT_DISPLAY_PREFERENCES, true)
+      return store.set(DEFAULT_DISPLAY_PREFERENCES)
     },
-    sync(): void {
-      commit(read(), false)
-    },
+    sync: store.sync,
   }
 }
 
