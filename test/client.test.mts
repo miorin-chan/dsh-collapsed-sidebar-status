@@ -1,144 +1,13 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { test } from 'node:test'
-
-const require = createRequire(import.meta.url)
-const react = require('react')
-const jsxRuntime = require('react/jsx-runtime')
-const reactDom = require('react-dom')
-
-/** Capture the module registration the browser module loader would receive. */
-let registration: {
-  id: string
-  factory: (req: (id: string) => unknown) => {
-    name?: string
-    inject: string[]
-    apply: (ctx: FakeContext) => void
-    __test: Record<string, unknown>
-  }
-}
-
-;(globalThis as unknown as { window: unknown }).window = {
-  __ModuleLoader__: {
-    load(entry: typeof registration) {
-      registration = entry
-    },
-  },
-}
-
-await import('../client.js')
-
-assert.equal(registration!.id, '@miorin/dsh-collapsed-sidebar-status')
-
-const fakeIcon = (props: Record<string, unknown>) => react.createElement('svg', props)
-const fakePrimitives = {
-  Button: (props: Record<string, unknown>) => react.createElement('button', props),
-  Modal: ({ open, onClose, title, closeLabel, className, contentClassName, children, footer }: Record<string, unknown>) =>
-    open
-      ? react.createElement(
-          'div',
-          { className, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-          react.createElement('button', { type: 'button', 'aria-label': closeLabel, onClick: onClose }),
-          react.createElement('div', { className: contentClassName }, children),
-          footer,
-        )
-      : null,
-  StateDot: (props: Record<string, unknown>) => react.createElement('span', props),
-  Tooltip: (props: Record<string, unknown>) => react.createElement('span', { 'data-tooltip': props.label }, props.children),
-  IconPinFillRegular: fakeIcon,
-  IconRefreshOutlineRegular: fakeIcon,
-  IconTrashOutlineRegular: fakeIcon,
-  relativeTime: (at: number, now: number) => {
-    const diff = Math.max(0, now - at)
-    if (diff < 60_000) return { unit: 'now', n: 0 }
-    return { unit: 'minutes', n: Math.floor(diff / 60_000) }
-  },
-}
-
-const plugin = registration!.factory((id: string) => {
-  if (id === 'react') return react
-  if (id === 'react/jsx-runtime') return jsxRuntime
-  if (id === 'react-dom') return reactDom
-  if (id === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
-  throw new Error(`Unexpected module request: ${id}`)
-})
-
-interface StoredSlotEntry {
-  options: { name: string; id?: string; key?: string; order?: number }
-  component: unknown
-  inject?: () => Record<string, unknown>
-}
-
-interface FakeContext {
-  effect: (install: () => void | (() => void), label?: string) => () => void
-  locale: {
-    register: (namespace: string, labels: Record<string, Record<string, string>>) => () => void
-    bind: (namespace: string) => (key: string) => string
-  }
-  uiWorkspace: {
-    openSession: (id: string) => void
-    unpinSession: (id: string) => Promise<void>
-  }
-  slots: {
-    inject: (name: string, mount: () => () => void) => () => void
-    register: (options: StoredSlotEntry['options'] & { inject?: () => Record<string, unknown> }, component: unknown) => () => void
-    entriesOfSlot: (name: string) => StoredSlotEntry[]
-    subscribe: (name: string, listener: () => void) => () => void
-  }
-}
-
-function createFakeContext() {
-  const effects: { label?: string; dispose: () => void }[] = []
-  const registeredLocales = new Map<string, Record<string, Record<string, string>>>()
-  const slotEntries = new Map<string, StoredSlotEntry[]>()
-  const openedSessions: string[] = []
-  const unpinnedSessions: string[] = []
-
-  const registerSlot = (
-    options: StoredSlotEntry['options'] & { inject?: () => Record<string, unknown> },
-    component: unknown,
-  ) => {
-    const entry: StoredSlotEntry = { options, component, inject: options.inject }
-    const list = slotEntries.get(options.name) ?? []
-    list.push(entry)
-    slotEntries.set(options.name, list)
-    return () => {
-      const current = slotEntries.get(options.name) ?? []
-      const idx = current.indexOf(entry)
-      if (idx >= 0) current.splice(idx, 1)
-    }
-  }
-
-  const ctx: FakeContext = {
-    effect(install, label) {
-      const cleanup = install()
-      const dispose = typeof cleanup === 'function' ? cleanup : () => {}
-      effects.push({ label, dispose })
-      return dispose
-    },
-    locale: {
-      register(namespace, labels) {
-        registeredLocales.set(namespace, labels)
-        return () => { registeredLocales.delete(namespace) }
-      },
-      bind(namespace) {
-        return (key: string) => (namespace === 'workspace' && key === 'workspace.defaultName' ? 'Default' : key)
-      },
-    },
-    uiWorkspace: {
-      openSession(id) { openedSessions.push(id) },
-      async unpinSession(id) { unpinnedSessions.push(id) },
-    },
-    slots: {
-      inject(_name, mount) { return mount() },
-      register: registerSlot,
-      entriesOfSlot(name) { return [...(slotEntries.get(name) ?? [])] },
-      subscribe() { return () => {} },
-    },
-  }
-
-  return { ctx, effects, registeredLocales, slotEntries, openedSessions, unpinnedSessions }
-}
+import {
+  assertEightLocaleParity,
+  createMemoryStorage,
+  createTestContext,
+  installDomEnvironment,
+  loadClientBundle,
+} from '@miorin/dsh-plugin-test-kit'
+import type { ReactElement, ReactNode } from 'react'
 
 type StatusGroup = 'waiting' | 'running' | 'completed' | 'pinned'
 interface DisplayPreferences {
@@ -146,22 +15,11 @@ interface DisplayPreferences {
   enabled: Readonly<Record<StatusGroup, boolean>>
 }
 
-const {
-  ALL_STATUS_GROUPS,
-  DISPLAY_PREFS_STORAGE_KEY,
-  HEADER_ORDER,
-  createDisplayPreferences,
-  isDefaultDisplayPreferences,
-  mainSessionId,
-  moveStatusGroup,
-  normalizeDisplayPreferences,
-  placeStatusGroup,
-  resolveWorkspaceName,
-  summarizeSessions,
-} = plugin.__test as {
+interface PluginTestHelpers {
   ALL_STATUS_GROUPS: readonly StatusGroup[]
   DISPLAY_PREFS_STORAGE_KEY: string
   HEADER_ORDER: number
+  StatusDialog: (props: Record<string, unknown>) => ReactElement
   createDisplayPreferences: (storage: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | undefined) => {
     getSnapshot: () => DisplayPreferences
     subscribe: (listener: () => void) => () => void
@@ -217,6 +75,58 @@ const {
   }
 }
 
+interface PluginExport {
+  name?: string
+  inject: readonly string[]
+  apply: (ctx: unknown) => void
+  __test: PluginTestHelpers
+}
+
+const loaded = loadClientBundle<PluginExport>(new URL('../client.js', import.meta.url), {
+  expectedId: '@miorin/dsh-collapsed-sidebar-status',
+  primitiveOverrides: {
+    Tooltip: (props: { label?: string; children?: ReactNode }) =>
+      react.createElement('span', { 'data-tooltip': props.label }, props.children),
+    relativeTime: (at: number, now: number) => {
+      const diff = Math.max(0, now - at)
+      if (diff < 60_000) return { unit: 'now', n: 0 }
+      return { unit: 'minutes', n: Math.floor(diff / 60_000) }
+    },
+  },
+})
+
+const react = loaded.react as typeof import('react')
+const plugin = loaded.plugin
+
+function createPluginContext() {
+  const openedSessions: string[] = []
+  const unpinnedSessions: string[] = []
+  const ctx = createTestContext({
+    services: {
+      uiWorkspace: {
+        openSession(id: string) { openedSessions.push(id) },
+        async unpinSession(id: string) { unpinnedSessions.push(id) },
+      },
+    },
+  })
+  return { ctx, openedSessions, unpinnedSessions }
+}
+
+const {
+  ALL_STATUS_GROUPS,
+  DISPLAY_PREFS_STORAGE_KEY,
+  HEADER_ORDER,
+  StatusDialog,
+  createDisplayPreferences,
+  isDefaultDisplayPreferences,
+  mainSessionId,
+  moveStatusGroup,
+  normalizeDisplayPreferences,
+  placeStatusGroup,
+  resolveWorkspaceName,
+  summarizeSessions,
+} = plugin.__test
+
 test('declares required services and host plugin exports clean apply', async () => {
   assert.equal(plugin.name, '@miorin/dsh-collapsed-sidebar-status')
   assert.deepEqual(plugin.inject, ['slots', 'locale', 'uiWorkspace'])
@@ -228,26 +138,23 @@ test('declares required services and host plugin exports clean apply', async () 
 })
 
 test('registers locales, right-header utilities (-70), shell.overlay, and config cleanly without cross-plugin bridges', () => {
-  const { ctx, effects, registeredLocales, slotEntries } = createFakeContext()
+  const { ctx } = createPluginContext()
   plugin.apply(ctx)
 
-  const locales = registeredLocales.get('dsh-collapsed-sidebar-status')
+  const locales = ctx.locale.getNamespace('dsh-collapsed-sidebar-status')
   assert.ok(locales)
-  assert.equal(Object.keys(locales).length, 8)
-  for (const dict of Object.values(locales)) {
-    assert.deepEqual(Object.keys(dict).sort(), Object.keys(locales.en).sort())
-  }
+  assertEightLocaleParity(locales)
 
   assert.equal(HEADER_ORDER, -70)
-  const headerEntry = slotEntries.get('conversation.session.header.utilities')?.[0]
+  const headerEntry = ctx.slots.entriesOfSlot('conversation.session.header.utilities')[0]
   assert.ok(headerEntry)
   assert.equal(headerEntry.options.id, 'dsh-collapsed-sidebar-status')
   assert.equal(headerEntry.options.order, -70)
 
-  const overlayEntry = slotEntries.get('shell.overlay')?.[0]
+  const overlayEntry = ctx.slots.entriesOfSlot('shell.overlay')[0]
   assert.ok(overlayEntry)
   assert.equal(overlayEntry.options.id, 'dsh-collapsed-sidebar-status')
-  const injected = overlayEntry.inject?.() as {
+  const injected = overlayEntry.options.inject?.() as {
     openSession: (id: string) => void
     unpinSession: (id: string) => Promise<void>
     dialog: { open: () => void; close: () => void; toggle: () => void }
@@ -257,15 +164,12 @@ test('registers locales, right-header utilities (-70), shell.overlay, and config
   assert.equal(typeof injected.dialog.toggle, 'function')
   assert.deepEqual(Object.keys(injected.hooks), ['displayPreferences'])
 
-  const configs = slotEntries.get('plugins.bundle.config') ?? []
+  const configs = ctx.slots.entriesOfSlot('plugins.bundle.config')
   assert.equal(configs.length, 1)
   assert.equal(configs[0]?.options.key, '@miorin/dsh-collapsed-sidebar-status')
 
-  for (const effect of effects.toReversed()) effect.dispose()
-  assert.equal(registeredLocales.size, 0)
-  assert.equal(slotEntries.get('conversation.session.header.utilities')?.length ?? 0, 0)
-  assert.equal(slotEntries.get('shell.overlay')?.length ?? 0, 0)
-  assert.equal(slotEntries.get('plugins.bundle.config')?.length ?? 0, 0)
+  ctx.disposeSync()
+  ctx.assertClean()
 })
 
 test('summarizeSessions includes pinned sessions, respects precedence & toggles, and filters archived/subagents', () => {
@@ -383,11 +287,7 @@ test('displayPreferences normalizes, places, hides/restores, resets, and handles
   assert.deepEqual(restoredBefore.order, ['pinned', 'completed', 'running', 'waiting'])
   assert.equal(restoredBefore.enabled.completed, true)
 
-  const backing = new Map<string, string>()
-  const storage = {
-    getItem: (key: string) => backing.get(key) ?? null,
-    setItem: (key: string, value: string) => { backing.set(key, value) },
-  }
+  const storage = createMemoryStorage()
   const store = createDisplayPreferences(storage)
   assert.equal(isDefaultDisplayPreferences(store.getSnapshot()), true)
 
@@ -402,119 +302,64 @@ test('displayPreferences normalizes, places, hides/restores, resets, and handles
   assert.equal(store.place('completed', false), true)
   assert.equal(store.getSnapshot().enabled.completed, false)
   assert.equal(notifications, 2)
-  assert.ok(backing.has(DISPLAY_PREFS_STORAGE_KEY))
+  assert.ok(Object.hasOwn(storage.snapshot(), DISPLAY_PREFS_STORAGE_KEY))
 
   assert.equal(store.reset(), true)
   assert.equal(isDefaultDisplayPreferences(store.getSnapshot()), true)
   assert.equal(notifications, 3)
 
-  backing.set(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify({ order: ['pinned', 'waiting'], enabled: { pinned: false } }))
+  storage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify({ order: ['pinned', 'waiting'], enabled: { pinned: false } }))
   store.sync()
   assert.deepEqual(store.getSnapshot().order, ['pinned', 'waiting', 'running', 'completed'])
   assert.equal(store.getSnapshot().enabled.pinned, false)
   unsub()
 
-  const broken = createDisplayPreferences({
-    getItem: () => { throw new Error('denied') },
-    setItem: () => { throw new Error('denied') },
-  })
-  assert.equal(isDefaultDisplayPreferences(broken.getSnapshot()), true)
-  assert.equal(broken.place('pinned', false), false)
-  assert.equal(broken.getSnapshot().enabled.pinned, false)
+  const broken = createMemoryStorage()
+  broken.setBlocked(true)
+  const brokenStore = createDisplayPreferences(broken)
+  assert.equal(isDefaultDisplayPreferences(brokenStore.getSnapshot()), true)
+  assert.equal(brokenStore.place('pinned', false), false)
+  assert.equal(brokenStore.getSnapshot().enabled.pinned, false)
 })
 
-function findElements(
-  node: unknown,
-  predicate: (el: react.ReactElement<Record<string, unknown>>) => boolean,
-): react.ReactElement<Record<string, unknown>>[] {
-  const results: react.ReactElement<Record<string, unknown>>[] = []
-  const visit = (item: unknown) => {
-    if (item === null || item === undefined || typeof item === 'boolean' || typeof item === 'string' || typeof item === 'number') {
-      return
-    }
-    if (Array.isArray(item)) {
-      for (const child of item) visit(child)
-      return
-    }
-    if (react.isValidElement(item)) {
-      const el = item as react.ReactElement<Record<string, unknown>>
-      if (predicate(el)) results.push(el)
-      if (typeof el.type === 'function') {
-        try {
-          visit((el.type as (props: Record<string, unknown>) => unknown)(el.props))
-          return
-        } catch {
-          // Primitive/component with missing browser hooks: inspect direct children instead.
-        }
-      }
-      if (el.props?.children !== undefined) visit(el.props.children)
-    }
-  }
-  visit(node)
-  return results
-}
-
 test('settings panel uses compact preview bar with trash tray and no switcher toggle', () => {
-  const { ctx, slotEntries, effects } = createFakeContext()
-  const stubReact = {
-    ...react,
-    useRef: (initial: unknown) => ({ current: initial }),
-    useState: (initial: unknown) => [initial, () => {}],
-    useSyncExternalStore: (_sub: unknown, getSnapshot: () => unknown) => getSnapshot(),
+  const dom = installDomEnvironment({ fromUrl: import.meta.url })
+  const { ctx } = createPluginContext()
+  const roots = loaded.createRootManager()
+  try {
+    plugin.apply(ctx)
+    const configEntry = ctx.slots.require('plugins.bundle.config')
+
+    const summary = roots.mountSlot(configEntry, { ownerProps: { view: 'summary', t: String } })
+    assert.ok(!summary.container.querySelector('[data-dsh-css-preview-pill]'))
+    assert.equal(summary.container.innerHTML, '')
+
+    const page = roots.mountSlot(configEntry, { ownerProps: { view: 'page', t: String } })
+    assert.ok(page.container.querySelector('button[data-dsh-css-reset]'))
+    assert.ok(!page.container.querySelector('[role="switch"]'))
+    assert.ok(page.container.querySelector('[data-tooltip]'))
+    assert.ok(page.container.querySelector('[data-dsh-css-preview-pill]'))
+    assert.ok(page.container.querySelector('[data-dsh-css-trash]'))
+  } finally {
+    roots.unmountAll()
+    ctx.disposeSync()
+    ctx.assertClean()
+    dom.restore()
   }
-  const stubPlugin = registration!.factory((id: string) => {
-    if (id === 'react') return stubReact
-    if (id === 'react/jsx-runtime') return jsxRuntime
-    if (id === 'react-dom') return reactDom
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
-    throw new Error(`Unexpected module request: ${id}`)
-  })
-  stubPlugin.apply(ctx)
-  const configComponent = slotEntries.get('plugins.bundle.config')?.[0]?.component as ((props: Record<string, unknown>) => react.ReactElement)
-  assert.ok(configComponent)
-  const summaryEl = configComponent({ view: 'summary', t: String })
-  assert.equal((summaryEl.type as (p: unknown) => unknown)(summaryEl.props), null)
-  const wrapper = configComponent({ view: 'page', t: String })
-  const rendered = (wrapper.type as (p: unknown) => react.ReactElement)(wrapper.props)
-  const panel = (rendered.type as (p: unknown) => react.ReactElement)(rendered.props)
-  const serialized = JSON.stringify(panel, (_k, value) => typeof value === 'function' ? value.name : value)
-  assert.match(serialized, /Button/)
-  assert.doesNotMatch(serialized, /Switch/)
-  assert.match(serialized, /Tooltip/)
-  assert.match(serialized, /data-dsh-css-preview-pill/)
-  assert.match(serialized, /data-dsh-css-trash/)
-  for (const effect of effects.toReversed()) effect.dispose()
 })
 
 test('StatusDialog opens native modal, unpins sessions without closing, and closes on navigation', async () => {
-  const { ctx, unpinnedSessions, slotEntries, effects } = createFakeContext()
-  const stubReact = {
-    ...react,
-    useRef: (initial: unknown) => ({ current: initial }),
-    useState: (initial: unknown) => [typeof initial === 'function' ? (initial as () => unknown)() : initial, () => {}],
-    useEffect: () => {},
-    useLayoutEffect: () => {},
-    useSyncExternalStore: (_sub: unknown, getSnapshot: () => unknown) => getSnapshot(),
-  }
-  const stubPlugin = registration!.factory((id: string) => {
-    if (id === 'react') return stubReact
-    if (id === 'react/jsx-runtime') return jsxRuntime
-    if (id === 'react-dom') return { ...reactDom, createPortal: (node: unknown) => node }
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
-    throw new Error(`Unexpected module request: ${id}`)
-  })
-  stubPlugin.apply(ctx)
-
-  const overlayEntry = slotEntries.get('shell.overlay')?.[0]
-  const injected = overlayEntry?.inject?.() as { unpinSession: (id: string) => Promise<void> }
-  await injected.unpinSession('s-via-overlay')
-  assert.deepEqual(unpinnedSessions, ['s-via-overlay'])
-
-  const { StatusDialog } = stubPlugin.__test as {
-    StatusDialog: (props: Record<string, unknown>) => react.ReactElement
-  }
-
+  const dom = installDomEnvironment({ fromUrl: import.meta.url })
+  const { ctx, unpinnedSessions } = createPluginContext()
+  const roots = loaded.createRootManager()
   try {
+    plugin.apply(ctx)
+
+    const overlayEntry = ctx.slots.require('shell.overlay')
+    const injected = overlayEntry.options.inject?.() as { unpinSession: (id: string) => Promise<void> }
+    await injected.unpinSession('s-via-overlay')
+    assert.deepEqual(unpinnedSessions, ['s-via-overlay'])
+
     const opened: string[] = []
     const unpinned: string[] = []
     let closed = 0
@@ -550,7 +395,7 @@ test('StatusDialog opens native modal, unpins sessions without closing, and clos
       dispose() {},
     }
 
-    const dialogEl = StatusDialog({
+    const mounted = roots.mount(react.createElement(StatusDialog, {
       dialog,
       summary,
       order: ['pinned', 'running', 'waiting', 'completed'],
@@ -560,28 +405,27 @@ test('StatusDialog opens native modal, unpins sessions without closing, and clos
       workspaceT: (key: string) => (key === 'actions.unpin' ? 'Unpin' : key),
       onOpenSession: (id: string) => { opened.push(id) },
       onUnpinSession: async (id: string) => { unpinned.push(id) },
-    })
+    }))
 
-    const unpinBtns = findElements(dialogEl, el => el.props['data-dsh-css-unpin'] !== undefined)
-    assert.deepEqual(unpinBtns.map(btn => btn.props['data-dsh-css-unpin']), ['s-pin', 's-run-pin'])
+    const unpinBtns = [...mounted.container.querySelectorAll<HTMLButtonElement>('[data-dsh-css-unpin]')]
+    assert.deepEqual(unpinBtns.map(btn => btn.getAttribute('data-dsh-css-unpin')), ['s-pin', 's-run-pin'])
     for (const btn of unpinBtns) {
-      assert.equal(btn.props['aria-label'], 'Unpin')
-      ;(btn.props.onClick as () => void)()
+      assert.equal(btn.getAttribute('aria-label'), 'Unpin')
+      await roots.act(async () => { btn.click() })
     }
-    await Promise.resolve()
     assert.deepEqual(unpinned, ['s-pin', 's-run-pin'])
     assert.deepEqual(opened, [])
     assert.equal(closed, 0)
 
-    const rowBtns = findElements(dialogEl, el => el.props['data-dsh-css-row'] !== undefined)
+    const rowBtns = [...mounted.container.querySelectorAll<HTMLButtonElement>('[data-dsh-css-row]')]
     assert.equal(rowBtns.length, 3)
-    assert.equal(findElements(dialogEl, el => el.props.className === 'dsh-css-dialog-count')[0]?.props.children, 'dialog.countOther:3')
-    ;(rowBtns[0]!.props.onClick as () => void)()
+    assert.equal(mounted.container.querySelector('.dsh-css-dialog-count')?.textContent, 'dialog.countOther:3')
+    await roots.act(async () => { rowBtns[0]!.click() })
     assert.deepEqual(opened, ['s-pin'])
     assert.equal(closed, 1)
 
     // Rejected unpinSession promise degrades silently without unhandled rejection.
-    const rejectingEl = StatusDialog({
+    const rejecting = roots.mount(react.createElement(StatusDialog, {
       dialog,
       summary,
       order: ['pinned', 'running', 'waiting', 'completed'],
@@ -591,106 +435,80 @@ test('StatusDialog opens native modal, unpins sessions without closing, and clos
       workspaceT: (key: string) => key,
       onOpenSession: () => {},
       onUnpinSession: async () => { throw new Error('rpc failed') },
+    }))
+    const rejectingBtn = rejecting.container.querySelector<HTMLButtonElement>('[data-dsh-css-unpin="s-pin"]')
+    assert.ok(rejectingBtn)
+    assert.equal(rejectingBtn.getAttribute('aria-label'), 'dialog.unpin')
+    await roots.act(async () => {
+      rejectingBtn.click()
+      await new Promise(resolve => setTimeout(resolve, 10))
     })
-    const rejectingBtn = findElements(rejectingEl, el => el.props['data-dsh-css-unpin'] === 's-pin')[0]!
-    assert.equal(rejectingBtn.props['aria-label'], 'dialog.unpin')
-    ;(rejectingBtn.props.onClick as () => void)()
-    await new Promise(resolve => setTimeout(resolve, 10))
   } finally {
-    for (const effect of effects.toReversed()) effect.dispose()
+    roots.unmountAll()
+    ctx.disposeSync()
+    ctx.assertClean()
+    dom.restore()
   }
 })
 
 test('HeaderStatusPill and CollapsedStatusOverlay degrade cleanly when useSessionStatus is omitted', () => {
-  const { ctx, effects, slotEntries } = createFakeContext()
-  const hookCalls: string[] = []
-  const stubReact = {
-    ...react,
-    useRef: (initial: unknown) => { hookCalls.push('useRef'); return { current: initial } },
-    useState: (initial: unknown) => {
-      hookCalls.push('useState')
-      return [typeof initial === 'function' ? (initial as () => unknown)() : initial, () => {}]
-    },
-    useMemo: (factory: () => unknown) => { hookCalls.push('useMemo'); return factory() },
-    useEffect: () => { hookCalls.push('useEffect') },
-    useLayoutEffect: () => { hookCalls.push('useLayoutEffect') },
-    useSyncExternalStore: (_sub: () => () => void, snap: () => unknown) => { hookCalls.push('useSyncExternalStore'); return snap() },
-  }
-  const isolatedPlugin = registration!.factory((id: string) => {
-    if (id === 'react') return stubReact
-    if (id === 'react/jsx-runtime') return jsxRuntime
-    if (id === 'react-dom') return { ...reactDom, createPortal: (node: unknown) => node }
-    if (id === '@deepseek-ai/dsh-client-ui-primitives') return fakePrimitives
-    throw new Error(`Unexpected module request: ${id}`)
-  })
-  isolatedPlugin.apply(ctx)
-
-  const headerEntry = slotEntries.get('conversation.session.header.utilities')?.[0]
-  const overlayEntry = slotEntries.get('shell.overlay')?.[0]
-  assert.ok(headerEntry && overlayEntry)
-  const HeaderComponent = headerEntry.component as (props: Record<string, unknown>) => unknown
-  const OverlayComponent = overlayEntry.component as (props: Record<string, unknown>) => unknown
-  const injected = overlayEntry.inject!() as Record<string, unknown>
-
-  let sessionsQueried = false
-  const baseProps = {
-    ...injected,
-    useSessions: (sel: (s: unknown) => unknown) => {
-      sessionsQueried = true
-      return sel({
-        ids: ['s-1'],
-        byId: { 's-1': { id: 's-1', title: 'Run', running: true, updatedAt: 1000 } },
-        projectionsBySession: {},
-      })
-    },
-    useWorkspaces: (sel: (s: unknown) => unknown) => sel({ items: [], archivedSessionIds: [], pinnedSessionIds: [] }),
-    useDisplayPreferences: (sel: (s: unknown) => unknown) => sel({
-      order: ['waiting', 'running', 'completed', 'pinned'],
-      enabled: { waiting: true, running: true, completed: true, pinned: true },
-    }),
-    t: (key: string) => key,
-  }
-
-  // Expanded sidebar: neither header pill nor blank overlay subscribes to session stores.
-  hookCalls.length = 0
-  sessionsQueried = false
-  const expandedHeader = HeaderComponent(baseProps)
-  const expandedOverlay = OverlayComponent(baseProps)
-  assert.equal(findElements(expandedHeader, el => el.props['data-dsh-collapsed-sidebar-status-pill'] !== undefined).length, 0)
-  assert.equal(findElements(expandedOverlay, el => el.props['data-dsh-collapsed-sidebar-status-pill'] !== undefined).length, 0)
-  assert.equal(sessionsQueried, false)
-
-  // Collapsed sidebar: header pill subscribes and degrades cleanly when useSessionStatus is omitted.
-  const prevDocument = (globalThis as unknown as { document?: unknown }).document
-  ;(globalThis as unknown as { document: unknown }).document = {
-    querySelector: (selector: string) => (selector === '[data-sidebar-collapsed]' ? {} : null),
-  }
+  const dom = installDomEnvironment({ fromUrl: import.meta.url })
+  const { ctx } = createPluginContext()
+  const roots = loaded.createRootManager()
   try {
-    hookCalls.length = 0
+    plugin.apply(ctx)
+
+    const headerEntry = ctx.slots.require('conversation.session.header.utilities')
+    const overlayEntry = ctx.slots.require('shell.overlay')
+
+    let sessionsQueried = false
+    const baseProps = {
+      useSessions: (sel: (s: unknown) => unknown) => {
+        sessionsQueried = true
+        return sel({
+          ids: ['s-1'],
+          byId: { 's-1': { id: 's-1', title: 'Run', running: true, updatedAt: 1000 } },
+          projectionsBySession: {},
+        })
+      },
+      useWorkspaces: (sel: (s: unknown) => unknown) => sel({ items: [], archivedSessionIds: [], pinnedSessionIds: [] }),
+      t: (key: string) => key,
+    }
+
+    // Expanded sidebar: neither header pill nor blank overlay subscribes to session stores.
     sessionsQueried = false
-    const collapsedHeader = HeaderComponent(baseProps)
-    const pills = findElements(collapsedHeader, el => el.props['data-dsh-collapsed-sidebar-status-pill'] !== undefined)
-    assert.equal(pills.length, 1)
+    const expandedHeader = roots.mountSlot(headerEntry, { ownerProps: baseProps })
+    const expandedOverlay = roots.mountSlot(overlayEntry, { ownerProps: baseProps })
+    assert.ok(!expandedHeader.container.querySelector('[data-dsh-collapsed-sidebar-status-pill]'))
+    assert.ok(!expandedOverlay.container.querySelector('[data-dsh-collapsed-sidebar-status-pill]'))
+    assert.equal(sessionsQueried, false)
+
+    // Collapsed sidebar: header pill subscribes and degrades cleanly when useSessionStatus is omitted.
+    const marker = dom.document.createElement('div')
+    marker.setAttribute('data-sidebar-collapsed', '')
+    dom.document.body.append(marker)
+
+    sessionsQueried = false
+    const collapsedHeader = roots.mountSlot(headerEntry, { ownerProps: baseProps })
+    assert.equal(collapsedHeader.container.querySelectorAll('[data-dsh-collapsed-sidebar-status-pill]').length, 1)
     assert.equal(sessionsQueried, true)
-    assert.ok(hookCalls.includes('useSyncExternalStore'))
 
     let invoked = false
-    const withStatus = HeaderComponent({
-      ...baseProps,
-      useSessionStatus: (sel: (s: unknown) => unknown) => {
-        invoked = true
-        return sel(new Map([['s-1', { running: true, pendingInteraction: undefined, completionUnread: false }]]))
+    const withStatus = roots.mountSlot(headerEntry, {
+      ownerProps: {
+        ...baseProps,
+        useSessionStatus: (sel: (s: unknown) => unknown) => {
+          invoked = true
+          return sel(new Map([['s-1', { running: true, pendingInteraction: undefined, completionUnread: false }]]))
+        },
       },
     })
-    assert.equal(findElements(withStatus, el => el.props['data-dsh-collapsed-sidebar-status-pill'] !== undefined).length, 1)
+    assert.equal(withStatus.container.querySelectorAll('[data-dsh-collapsed-sidebar-status-pill]').length, 1)
     assert.equal(invoked, true)
   } finally {
-    if (prevDocument === undefined) {
-      delete (globalThis as unknown as { document?: unknown }).document
-    } else {
-      ;(globalThis as unknown as { document?: unknown }).document = prevDocument
-    }
+    roots.unmountAll()
+    ctx.disposeSync()
+    ctx.assertClean()
+    dom.restore()
   }
-
-  for (const effect of effects.toReversed()) effect.dispose()
 })
