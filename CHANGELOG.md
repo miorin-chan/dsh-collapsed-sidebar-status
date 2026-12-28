@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.3 — 2026-12-28
 
 - Show the reset button on the detail page as an icon with a tooltip.
+- Use the shared device preference store for display settings and minify the client bundle.
 
 ## 0.2.2 — 2026-12-26
 
