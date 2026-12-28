@@ -8,7 +8,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { KnobItem, KnobsPanel } from '@miorin/dsh-plugin-knobs-ui'
+import { KnobItem, KnobsPanel, knobResetButtonProps } from '@miorin/dsh-plugin-knobs-ui'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
 import {
@@ -294,15 +294,12 @@ export function StatusSettings({
 
           <div className="dsh-css-preview-control">
             <Button
-              variant="outline"
-              size="sm"
+              {...knobResetButtonProps(t('setting.reset'), t('setting.section.title'))}
               data-dsh-css-reset=""
-              icon={<IconRefreshOutlineRegular size={13} />}
+              icon={<IconRefreshOutlineRegular />}
               disabled={isDefault}
               onClick={() => { displayPreferences.reset() }}
-            >
-              {t('setting.reset')}
-            </Button>
+            />
           </div>
         </div>
       </KnobItem>

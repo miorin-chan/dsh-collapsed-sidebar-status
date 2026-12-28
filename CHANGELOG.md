@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Show the reset button on the detail page as an icon with a tooltip.
+
 ## 0.2.2 — 2026-12-26
 
 - Support the DSH 0.4.0 release line (including branded session ID record keys).
