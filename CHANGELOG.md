@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 — 2026-12-29
+
+- Adopt shared createPortal helper.
+
 ## 0.2.3 — 2026-12-28
 
 - Show the reset button on the detail page as an icon with a tooltip.
