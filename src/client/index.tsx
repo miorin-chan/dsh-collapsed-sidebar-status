@@ -219,9 +219,10 @@ function CollapsedStatusOverlay(props: StatusSlotProps): ReactNode {
 }
 
 export const name = PACKAGE_NAME
-export const inject = ['slots', 'locale', 'uiWorkspace']
+export const inject = ['slots', 'locale', 'uiWorkspace'] satisfies (keyof Context)[]
+type PluginContext = Pick<Context, (typeof inject)[number] | 'effect'>
 
-export function apply(ctx: Context): void {
+export function apply(ctx: PluginContext): void {
   const storage = resolveLocalStorage()
   const displayPreferences = createDisplayPreferences(storage)
   const workspaceT = ctx.locale.bind('workspace')
