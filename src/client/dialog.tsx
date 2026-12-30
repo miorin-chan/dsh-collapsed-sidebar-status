@@ -111,7 +111,6 @@ export function StatusDialog({
   onOpenSession,
   onUnpinSession,
 }: StatusDialogProps): ReactNode {
-  const bodyRef = useRef<HTMLDivElement>(null)
   const mountedRef = useRef(true)
   const [now, setNow] = useState(Date.now)
   const [unpinningIds, setUnpinningIds] = useState<ReadonlySet<SessionId>>(() => new Set())
@@ -152,9 +151,10 @@ export function StatusDialog({
   const handleListKeyDown: KeyboardEventHandler<HTMLDivElement> = (event) => {
     if (event.defaultPrevented || event.nativeEvent?.isComposing || event.keyCode === 229
       || event.ctrlKey || event.altKey || event.metaKey) return
-    const rows = [...(bodyRef.current?.querySelectorAll<HTMLButtonElement>('[data-dsh-css-row]') ?? [])]
+    const list = event.currentTarget
+    const rows = [...list.querySelectorAll<HTMLButtonElement>('[data-dsh-css-row]')]
     if (rows.length === 0) return
-    const activeEl = event.currentTarget.ownerDocument.activeElement as HTMLElement | null
+    const activeEl = list.ownerDocument.activeElement
     const activeRow = (activeEl?.closest('.dsh-css-row-item')?.querySelector('[data-dsh-css-row]') ?? activeEl) as HTMLButtonElement | null
     const index = activeRow !== null ? rows.indexOf(activeRow) : -1
     const last = rows.length - 1
@@ -163,9 +163,17 @@ export function StatusDialog({
       : event.key === 'ArrowDown' ? (index < 0 ? 0 : Math.min(last, index + 1))
       : event.key === 'ArrowUp' ? (index < 0 ? last : Math.max(0, index - 1))
       : -1
-    if (next < 0) return
+    const row = rows[next]
+    if (!row) return
     event.preventDefault()
-    rows[next]?.focus({ preventScroll: true })
+    row.focus({ preventScroll: true })
+
+    // Keep scrolling local to the list, including when the dialog sits inside another scroll container.
+    const top = list.getBoundingClientRect().top + list.clientTop
+    const bottom = top + list.clientHeight
+    const rect = row.getBoundingClientRect()
+    if (rect.top < top) list.scrollTop += rect.top - top
+    else if (rect.bottom > bottom) list.scrollTop += rect.bottom - bottom
   }
 
   const groups = order
@@ -192,7 +200,6 @@ export function StatusDialog({
     >
       <style>{DIALOG_CSS}</style>
       <div
-        ref={bodyRef}
         className="dsh-css-dialog-body"
         data-dsh-collapsed-sidebar-status-dialog=""
         role="group"

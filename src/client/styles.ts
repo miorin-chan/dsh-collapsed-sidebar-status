@@ -62,7 +62,7 @@ export const PILL_CSS = `
 `
 
 export const DIALOG_CSS = `
-.dsh-css-dialog {
+.dsh-css-dialog.dsh-css-dialog {
   flex: none;
   gap: 0;
   width: min(680px, 100%);
@@ -72,7 +72,9 @@ export const DIALOG_CSS = `
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
 }
 
-.dsh-css-dialog-content {
+/* Allow the native Modal body to shrink so the list owns vertical overflow. */
+.dsh-css-dialog-content,
+.dsh-css-dialog-content > :has(> .dsh-css-dialog-body) {
   flex: 1;
   min-block-size: 0;
 }
@@ -267,7 +269,7 @@ export const DIALOG_CSS = `
 }
 
 @media (max-width: 640px) {
-  .dsh-css-dialog {
+  .dsh-css-dialog.dsh-css-dialog {
     width: 100%;
     block-size: 100%;
   }

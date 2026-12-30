@@ -451,6 +451,62 @@ test('StatusDialog opens native modal, unpins sessions without closing, and clos
   }
 })
 
+test('StatusDialog scrolls only enough to reveal keyboard focus across groups', (t) => {
+  const dom = installDomEnvironment({ fromUrl: import.meta.url })
+  const roots = loaded.createRootManager()
+  try {
+    const ids = Array.from({ length: 30 }, (_, i) => `session-${i}`)
+    const byId = Object.fromEntries(ids.map((id, i) => [id, { id, title: id, running: i >= 2 }]))
+    const summary = summarizeSessions({ ids, byId }, new Map(), {
+      items: [], archivedSessionIds: [], pinnedSessionIds: ids.slice(0, 2),
+    }, { defaultWorkspaceName: '' })
+    const { container } = roots.mount(react.createElement(StatusDialog, {
+      ...normalizeDisplayPreferences({}), summary, t: String, workspaceT: String,
+    }))
+    const list = container.querySelector<HTMLElement>('[data-dsh-collapsed-sidebar-status-dialog]')
+    assert.ok(list)
+    const rows = [...list.querySelectorAll<HTMLButtonElement>('[data-dsh-css-row]')]
+    assert.equal(rows.length, 30)
+
+    // jsdom has no layout. Model a bordered viewport and a 20px heading before each group.
+    Object.defineProperties(list, { clientTop: { value: 1 }, clientHeight: { value: 110 } })
+    list.getBoundingClientRect = () => new dom.window.DOMRect(0, 80, 300, 111)
+    rows.forEach((row, i) => {
+      const offset = i * 40 + (i < 2 ? 20 : 40)
+      row.getBoundingClientRect = () => new dom.window.DOMRect(0, 81 + offset - list.scrollTop, 300, 40)
+    })
+    list.focus()
+    const focus = t.mock.method(dom.window.HTMLElement.prototype, 'focus')
+    function press(key: string, init: KeyboardEventInit = {}) {
+      const event = new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+      dom.document.activeElement!.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    for (const init of [{ isComposing: true }, { keyCode: 229 }, { metaKey: true }, { ctrlKey: true }, { altKey: true }]) {
+      assert.equal(press('End', init), false)
+    }
+    assert.equal(focus.mock.callCount(), 0)
+    assert.equal(list.scrollTop, 0)
+
+    function move(key: string, index: number, scrollTop: number) {
+      assert.equal(press(key), true)
+      assert.ok(dom.document.activeElement === rows[index])
+      assert.deepEqual(focus.mock.calls.at(-1)?.arguments, [{ preventScroll: true }])
+      assert.equal(list!.scrollTop, scrollTop, `${key} to row ${index}`)
+    }
+    move('End', 29, 1130)
+    move('Home', 0, 20)
+    move('ArrowDown', 1, 20)
+    move('ArrowDown', 2, 50)
+    move('ArrowDown', 3, 90)
+    move('ArrowUp', 2, 90)
+    move('ArrowUp', 1, 60)
+  } finally {
+    roots.unmountAll()
+    dom.restore()
+  }
+})
+
 test('HeaderStatusPill and CollapsedStatusOverlay degrade cleanly when useSessionStatus is omitted', () => {
   const dom = installDomEnvironment({ fromUrl: import.meta.url })
   const { ctx } = createPluginContext()
