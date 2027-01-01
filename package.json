@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-collapsed-sidebar-status",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "license": "MIT",
   "description": "Show running, waiting, completed, and pinned session counts in the right conversation header when the sidebar is collapsed, with a centered quick-jump dialog.",
   "type": "module",
@@ -88,7 +88,7 @@
     "@miorin/dsh-plugin-knobs-ui": "0.1.5",
     "@miorin/dsh-plugin-shots": "0.1.6",
     "@miorin/dsh-plugin-test-kit": "0.1.1",
-    "@miorin/dsh-session-list": "link:../../packages/dsh-session-list",
+    "@miorin/dsh-session-list": "0.2.7",
     "@miorin/dsh-sidebar-anchors": "0.1.1",
     "@types/node": "22.20.5",
     "@types/react": "19.3.3",
