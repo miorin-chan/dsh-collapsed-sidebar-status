@@ -26,7 +26,7 @@ import { mainSessionId } from '@miorin/dsh-session-list/catalog'
 import { useBlankHeaderAnchor, useSidebarCollapsed } from '@miorin/dsh-sidebar-anchors'
 import { createElement, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import { createPortal } from '@miorin/dsh-client-micro-ui/portal'
+import { createPortal } from '@miorin/workbench-ui/portal'
 import { StatusDialog } from './dialog'
 import {
   ALL_STATUS_GROUPS,
