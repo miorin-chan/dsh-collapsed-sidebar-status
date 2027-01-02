@@ -37,6 +37,6 @@
 当前参考宿主的 `@deepseek-ai/dsh-client-ui-workspace` 实现。
 升级时核对 `src/client/tree.ts` 的会话筛选与活动判定，以及 `src/client/rows/Rows.tsx` 中 `sessionStatuses` 的优先级。
 
-在插件目录运行 `npm test` 和 `npm run check`，后者需要 `DSH_INSTALL_DIR` 和 `DSH_NODE_EXECUTABLE`。
+在插件目录运行 `pnpm test` 和 `pnpm run check`，后者需要 `DSH_INSTALL_DIR` 和 `DSH_NODE_EXECUTABLE`。
 从工作区根目录运行 `node tools/new-dsh-plugin/cli.mts --check plugins/dsh-collapsed-sidebar-status`。
 开发约定见 [AGENTS.md](../AGENTS.md)。
